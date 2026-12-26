@@ -20,7 +20,7 @@ class HomeView(TemplateView):
             'experiences': services.get_experiences()[:3],
             'featured_projects': services.get_featured_projects()[:6],
             'latest_posts': get_published_posts()[:3],
-            'certifications': services.get_certifications()[:4],
+            'certifications': services.get_home_certifications(),
         })
         return context
 

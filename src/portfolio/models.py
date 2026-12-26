@@ -286,6 +286,11 @@ class Certification(models.Model):
         blank=True,
         null=True,
     )
+    show_on_home = models.BooleanField(
+        default=False,
+        verbose_name="Show on Home Page",
+        help_text="Display this certification on the home page (up to 6).",
+    )
 
     class Meta:
         ordering = ['-issue_date']

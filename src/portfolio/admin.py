@@ -100,8 +100,9 @@ class EducationAdmin(admin.ModelAdmin):
 
 @admin.register(Certification)
 class CertificationAdmin(admin.ModelAdmin):
-    list_display = ('name', 'issuing_organization', 'issue_date', 'credential_id')
-    list_filter = ('issuing_organization',)
+    list_display = ('name', 'issuing_organization', 'issue_date', 'credential_id', 'show_on_home')
+    list_editable = ('show_on_home',)
+    list_filter = ('issuing_organization', 'show_on_home')
     search_fields = ('name', 'issuing_organization', 'credential_id')
 
 

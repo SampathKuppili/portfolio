@@ -197,7 +197,7 @@ class CertificationForm(forms.ModelForm):
     """Form for certifications."""
     class Meta:
         model = Certification
-        fields = ['name', 'issuing_organization', 'issue_date', 'credential_id', 'credential_url', 'certificate_image']
+        fields = ['name', 'issuing_organization', 'issue_date', 'credential_id', 'credential_url', 'certificate_image', 'show_on_home']
         widgets = {
             'name': forms.TextInput(attrs={'class': COMMON_INPUT_CLASSES, 'placeholder': 'Certification title'}),
             'issuing_organization': forms.TextInput(attrs={'class': COMMON_INPUT_CLASSES, 'placeholder': 'e.g. AWS, Meta, Microsoft'}),
@@ -205,6 +205,7 @@ class CertificationForm(forms.ModelForm):
             'credential_id': forms.TextInput(attrs={'class': COMMON_INPUT_CLASSES, 'placeholder': 'ID-12345'}),
             'credential_url': forms.URLInput(attrs={'class': COMMON_INPUT_CLASSES, 'placeholder': 'https://...'}),
             'certificate_image': forms.FileInput(attrs={'class': COMMON_INPUT_CLASSES}),
+            'show_on_home': forms.CheckboxInput(attrs={'class': COMMON_CHECKBOX_CLASSES}),
         }
 
 

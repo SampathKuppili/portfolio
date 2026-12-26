@@ -267,6 +267,17 @@ class SkillUpdateView(StaffRequiredMixin, UpdateView):
 
 
 class SkillDeleteView(StaffRequiredMixin, View):
+    template_name = 'dashboard/content/confirm_delete.html'
+
+    def get(self, request, pk):
+        item = get_object_or_404(Skill, pk=pk)
+        return render(request, self.template_name, {
+            'item': item,
+            'item_type': 'Skill',
+            'cancel_url': reverse_lazy('dashboard:skill_list'),
+            'active_nav': 'content_skills',
+        })
+
     def post(self, request, pk):
         skill = get_object_or_404(Skill, pk=pk)
         name = skill.name
@@ -326,6 +337,17 @@ class CertUpdateView(StaffRequiredMixin, UpdateView):
 
 
 class CertDeleteView(StaffRequiredMixin, View):
+    template_name = 'dashboard/content/confirm_delete.html'
+
+    def get(self, request, pk):
+        item = get_object_or_404(Certification, pk=pk)
+        return render(request, self.template_name, {
+            'item': item,
+            'item_type': 'Certification',
+            'cancel_url': reverse_lazy('dashboard:cert_list'),
+            'active_nav': 'content_certs',
+        })
+
     def post(self, request, pk):
         cert = get_object_or_404(Certification, pk=pk)
         name = cert.name
@@ -387,6 +409,17 @@ class ExperienceUpdateView(StaffRequiredMixin, UpdateView):
 
 
 class ExperienceDeleteView(StaffRequiredMixin, View):
+    template_name = 'dashboard/content/confirm_delete.html'
+
+    def get(self, request, pk):
+        item = get_object_or_404(Experience, pk=pk)
+        return render(request, self.template_name, {
+            'item': item,
+            'item_type': 'Experience',
+            'cancel_url': reverse_lazy('dashboard:experience_list'),
+            'active_nav': 'content_experience',
+        })
+
     def post(self, request, pk):
         exp = get_object_or_404(Experience, pk=pk)
         name = exp.company_name
@@ -431,6 +464,17 @@ class EducationUpdateView(StaffRequiredMixin, UpdateView):
 
 
 class EducationDeleteView(StaffRequiredMixin, View):
+    template_name = 'dashboard/content/confirm_delete.html'
+
+    def get(self, request, pk):
+        item = get_object_or_404(Education, pk=pk)
+        return render(request, self.template_name, {
+            'item': item,
+            'item_type': 'Education',
+            'cancel_url': reverse_lazy('dashboard:experience_list'),
+            'active_nav': 'content_experience',
+        })
+
     def post(self, request, pk):
         edu = get_object_or_404(Education, pk=pk)
         name = edu.institution

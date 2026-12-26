@@ -111,12 +111,9 @@
                                 <a href="{% url 'dashboard:skill_edit' s.id %}" class="p-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-gray-300 hover:text-white transition-colors" title="Edit Skill">
                                     <i class="fa-solid fa-pen-to-square"></i>
                                 </a>
-                                <form method="post" action="{% url 'dashboard:skill_delete' s.id %}" onsubmit="return confirm('Delete skill {{ s.name }}?');" class="inline">
-                                    {% csrf_token %}
-                                    <button type="submit" class="p-1.5 rounded-lg bg-red-500/10 hover:bg-red-500/20 text-red-400 hover:text-red-300 transition-colors" title="Delete Skill">
-                                        <i class="fa-solid fa-trash"></i>
-                                    </button>
-                                </form>
+                                <a href="{% url 'dashboard:skill_delete' s.id %}" class="p-1.5 rounded-lg bg-red-500/10 hover:bg-red-500/20 text-red-400 hover:text-red-300 transition-colors" title="Delete Skill">
+                                    <i class="fa-solid fa-trash"></i>
+                                </a>
                             </div>
                         </td>
                     </tr>

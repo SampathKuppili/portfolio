@@ -48,6 +48,17 @@ def get_certifications():
     return Certification.objects.all()
 
 
+def get_home_certifications():
+    """Return up to 6 certifications to display on the home page.
+    If certifications are explicitly marked with show_on_home=True, returns those (up to 6).
+    Otherwise falls back to the latest 6 certifications.
+    """
+    home_certs = Certification.objects.filter(show_on_home=True)[:6]
+    if home_certs.exists():
+        return home_certs
+    return Certification.objects.all()[:6]
+
+
 def get_featured_projects():
     """Return featured, active projects with technologies."""
     return (
