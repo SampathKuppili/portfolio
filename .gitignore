@@ -28,6 +28,8 @@ db.sqlite3
 db.sqlite3-journal
 db.sqlite3-shm
 db.sqlite3-wal
+backups/
+src/backups/
 media/
 media_root/
 staticfiles/

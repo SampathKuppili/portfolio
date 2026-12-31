@@ -1,6 +1,6 @@
 from django.urls import path
 
-from dashboard.views import analytics, auth, contacts, crud, overview
+from dashboard.views import analytics, auth, backup, contacts, crud, overview
 
 app_name = 'dashboard'
 
@@ -12,6 +12,15 @@ urlpatterns = [
     # Core pages
     path('', overview.OverviewDashboardView.as_view(), name='overview'),
     path('analytics/', analytics.AnalyticsDashboardView.as_view(), name='analytics'),
+
+    # Backup & Restore
+    path('backups/', backup.BackupRestoreView.as_view(), name='backups'),
+    path('backups/create/', backup.BackupCreateView.as_view(), name='backup_create'),
+    path('backups/preview/', backup.BackupPreviewView.as_view(), name='backup_preview'),
+    path('backups/restore/', backup.BackupRestoreActionView.as_view(), name='backup_restore'),
+    path('backups/<str:filename>/inspect/', backup.BackupInspectView.as_view(), name='backup_inspect'),
+    path('backups/<str:filename>/download/', backup.BackupDownloadView.as_view(), name='backup_download'),
+    path('backups/<str:filename>/delete/', backup.BackupDeleteView.as_view(), name='backup_delete'),
 
     # Dedicated contact message viewer (auto-marks read)
     path('contacts/<int:pk>/view/', contacts.ContactDetailView.as_view(), name='contact_detail'),

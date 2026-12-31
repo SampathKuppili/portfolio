@@ -1,0 +1,878 @@
+{% extends "dashboard/base.html" %}
+
+{% block title %}Backup &amp; Restore{% endblock %}
+{% block header_title %}<span class="text-ink-faint font-normal">Workspace /</span> Backup &amp; Restore{% endblock %}
+
+{% block topbar_actions %}
+<button type="button" id="quick-backup-btn" class="dash-btn dash-btn-primary dash-btn-sm hidden sm:inline-flex">
+    <i class="fa-solid fa-box-archive text-[11px]"></i>
+    <span>Quick Full Backup</span>
+</button>
+{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+
+    <!-- Summary KPI Strip -->
+    <section class="grid grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-4">
+        <div class="dash-card p-4">
+            <div class="flex items-center justify-between gap-2">
+                <span class="font-mono text-[11px] uppercase text-ink-faint">Module Records</span>
+                <span class="w-7 h-7 rounded-lg border tint-blue flex items-center justify-center text-xs"><i class="fa-solid fa-database"></i></span>
+            </div>
+            <div class="font-display text-2xl font-bold text-ink mt-2">{{ inventory.total_records }}</div>
+            <div class="font-mono text-[11px] text-ink-muted mt-1">{{ inventory.total_modules }} registered modules</div>
+        </div>
+
+        <div class="dash-card p-4">
+            <div class="flex items-center justify-between gap-2">
+                <span class="font-mono text-[11px] uppercase text-ink-faint">Media Assets</span>
+                <span class="w-7 h-7 rounded-lg border tint-teal flex items-center justify-center text-xs"><i class="fa-solid fa-images"></i></span>
+            </div>
+            <div class="font-display text-2xl font-bold text-ink mt-2">{{ inventory.total_media_files }}</div>
+            <div class="font-mono text-[11px] text-ink-muted mt-1">{{ inventory.total_media_size }} stored</div>
+        </div>
+
+        <div class="dash-card p-4">
+            <div class="flex items-center justify-between gap-2">
+                <span class="font-mono text-[11px] uppercase text-ink-faint">Saved Backups</span>
+                <span class="w-7 h-7 rounded-lg border tint-emerald flex items-center justify-center text-xs"><i class="fa-solid fa-box-archive"></i></span>
+            </div>
+            <div class="font-display text-2xl font-bold text-ink mt-2">{{ saved_count }}</div>
+            <div class="font-mono text-[11px] text-ink-muted mt-1">{{ total_storage_display }}{% if safety_count %} &bull; {{ safety_count }} safety{% endif %}</div>
+        </div>
+
+        <div class="dash-card p-4">
+            <div class="flex items-center justify-between gap-2">
+                <span class="font-mono text-[11px] uppercase text-ink-faint">Latest Backup</span>
+                <span class="w-7 h-7 rounded-lg border tint-amber flex items-center justify-center text-xs"><i class="fa-solid fa-clock-rotate-left"></i></span>
+            </div>
+            {% if latest_backup %}
+            <div class="font-display text-lg font-bold text-ink mt-2 truncate" title="{{ latest_backup.created_at|date:'Y-m-d H:i:s T' }}">{{ latest_backup.created_at|date:"M d, H:i" }}</div>
+            <div class="font-mono text-[11px] text-ink-muted mt-1 truncate">{{ latest_backup.total_records }} records &bull; {{ latest_backup.size_display }}</div>
+            {% else %}
+            <div class="font-display text-lg font-bold text-ink-faint mt-2">None yet</div>
+            <div class="font-mono text-[11px] text-ink-muted mt-1">Create your first snapshot</div>
+            {% endif %}
+        </div>
+    </section>
+
+    <!-- Primary Workspace: Create Backup + Restore from File -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+
+        <!-- Left: Create Backup Builder -->
+        <form id="backup-create-form" method="post" action="{% url 'dashboard:backup_create' %}" class="dash-card p-5 lg:p-6 lg:col-span-7 space-y-5">
+            {% csrf_token %}
+            <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+                <div>
+                    <p class="font-mono text-[10px] uppercase tracking-wider text-accent font-semibold">Snapshot Builder</p>
+                    <h2 class="font-display font-bold text-lg text-ink mt-0.5">Create a Backup</h2>
+                    <p class="text-xs text-ink-muted mt-0.5">Choose all modules or select specific sections to bundle into a portable archive.</p>
+                </div>
+                <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+                    <button type="button" data-select-preset="all" class="dash-btn dash-btn-sm">All</button>
+                    <button type="button" data-select-preset="content" class="dash-btn dash-btn-sm" title="All modules except Users">No Users</button>
+                    <button type="button" data-select-preset="none" class="dash-btn dash-btn-sm">Clear</button>
+                </div>
+            </div>
+
+            <!-- Live selection counter -->
+            <div class="flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl dash-surface-subtle text-xs">
+                <span class="text-ink-muted">
+                    Selected: <strong id="backup-selected-modules" class="text-ink font-mono">{{ inventory.total_modules }}</strong> modules
+                    &bull; <strong id="backup-selected-records" class="text-ink font-mono">{{ inventory.total_records }}</strong> records
+                </span>
+                <span id="backup-dep-hint" class="font-mono text-[10px] text-amber-400 hidden"></span>
+            </div>
+
+            <!-- Module groups -->
+            <div class="space-y-4">
+                {% for group in inventory.groups %}
+                <div data-backup-group>
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="font-mono text-[10px] font-semibold uppercase tracking-wider text-ink-faint">{{ group.name }}</span>
+                        <button type="button" data-toggle-group class="font-mono text-[10px] text-accent hover:underline cursor-pointer bg-transparent border-0 p-0">Toggle group</button>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        {% for item in group.items %}
+                        <label class="dash-chip-label w-full justify-between py-2.5 px-3 rounded-xl">
+                            <span class="flex items-center gap-2.5 min-w-0">
+                                <input
+                                    type="checkbox"
+                                    name="modules"
+                                    value="{{ item.slug }}"
+                                    class="dash-chip-input shrink-0"
+                                    data-module-check
+                                    data-record-count="{{ item.count }}"
+                                    data-is-user="{% if item.slug == 'users' %}true{% else %}false{% endif %}"
+                                    data-has-media="{% if item.has_media %}true{% else %}false{% endif %}"
+                                    data-deps="{{ item.dependencies|join:',' }}"
+                                    checked
+                                >
+                                <i class="{{ item.icon }} text-xs w-4 text-center shrink-0 opacity-80"></i>
+                                <span class="truncate text-xs">{{ item.name }}</span>
+                            </span>
+                            <span class="flex items-center gap-1.5 shrink-0">
+                                {% if item.has_media %}
+                                <i class="fa-regular fa-image text-[10px] opacity-60" title="Includes uploaded media files ({{ item.media_count }})"></i>
+                                {% endif %}
+                                <span class="font-mono text-[10px] opacity-80">{{ item.count }}</span>
+                            </span>
+                        </label>
+                        {% endfor %}
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+
+            <!-- Options -->
+            <div class="pt-4 border-t dash-divider space-y-4">
+                <div class="grid grid-cols-1 sm:grid-cols-12 gap-3.5">
+                    <div class="sm:col-span-7">
+                        <label for="backup-note" class="block font-mono text-[10px] uppercase tracking-wider text-ink-faint font-semibold mb-1.5">Backup Label / Note (Optional)</label>
+                        <input id="backup-note" name="note" type="text" maxlength="120" placeholder="e.g. Before portfolio redesign" class="dash-input text-xs">
+                    </div>
+                    <div class="sm:col-span-5">
+                        <label for="backup-format" class="block font-mono text-[10px] uppercase tracking-wider text-ink-faint font-semibold mb-1.5">Archive Format</label>
+                        <select id="backup-format" name="output_format" class="dash-select text-xs">
+                            <option value="zip">ZIP Archive (data + media)</option>
+                            <option value="json">JSON Only (data only)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <label id="include-media-wrap" class="flex items-center gap-3 p-3 rounded-xl dash-surface-subtle cursor-pointer select-none">
+                    <input id="include-media" name="include_media" type="checkbox" class="dash-checkbox shrink-0" checked>
+                    <div class="min-w-0">
+                        <div class="text-xs font-semibold text-ink">Include uploaded media files</div>
+                        <div class="text-[11px] text-ink-faint">Bundles profile photos, resume PDF, project covers, gallery images, blog covers, certificates, and favicon ({{ inventory.total_media_size }}).</div>
+                    </div>
+                </label>
+            </div>
+
+            <!-- Actions -->
+            <div class="flex flex-wrap items-center justify-end gap-2 pt-2 border-t dash-divider">
+                <button type="submit" name="delivery" value="download" class="dash-btn dash-btn-sm">
+                    <i class="fa-solid fa-download text-[11px]"></i>
+                    <span>Download Only</span>
+                </button>
+                <button type="submit" name="delivery" value="both" class="dash-btn dash-btn-sm">
+                    <i class="fa-solid fa-file-arrow-down text-[11px]"></i>
+                    <span>Save &amp; Download</span>
+                </button>
+                <button type="submit" name="delivery" value="save" class="dash-btn dash-btn-primary">
+                    <i class="fa-solid fa-box-archive text-xs"></i>
+                    <span>Save Backup Snapshot</span>
+                </button>
+            </div>
+        </form>
+
+        <!-- Right: Restore from Uploaded File -->
+        <div class="dash-card p-5 lg:p-6 lg:col-span-5 space-y-5">
+            <div>
+                <p class="font-mono text-[10px] uppercase tracking-wider text-accent font-semibold">Import &amp; Recover</p>
+                <h2 class="font-display font-bold text-lg text-ink mt-0.5">Restore from File</h2>
+                <p class="text-xs text-ink-muted mt-0.5">Upload a previously downloaded <code class="font-mono text-ink">.zip</code> or <code class="font-mono text-ink">.json</code> backup. You will preview everything before anything changes.</p>
+            </div>
+
+            <div class="dash-dropzone" data-dropzone data-upload-type="file">
+                <input id="upload-backup-input" type="file" accept=".zip,.json,application/zip,application/json" class="dash-file-input" aria-label="Choose backup archive file">
+                <div class="space-y-2 py-4 pointer-events-none">
+                    <div class="w-11 h-11 mx-auto rounded-2xl border tint-sky flex items-center justify-center text-base">
+                        <i class="fa-solid fa-cloud-arrow-up"></i>
+                    </div>
+                    <div class="text-xs font-semibold text-ink">Drop a backup file here, or click to browse</div>
+                    <div class="text-[11px] text-ink-faint">Accepts .zip or .json &bull; Max {{ max_upload_display }}</div>
+                    <div id="upload-file-meta" data-dropzone-meta class="font-mono text-[11px] text-accent pt-1"></div>
+                </div>
+                <div data-dropzone-preview class="hidden mt-2"></div>
+            </div>
+
+            <div id="upload-error" class="hidden p-3 rounded-xl border tint-red text-xs flex items-center gap-2" role="alert">
+                <i class="fa-solid fa-circle-exclamation shrink-0"></i>
+                <span id="upload-error-text"></span>
+            </div>
+
+            <button type="button" id="preview-upload-btn" class="dash-btn dash-btn-primary w-full justify-center" disabled>
+                <i class="fa-solid fa-magnifying-glass text-xs"></i>
+                <span>Inspect &amp; Configure Restore</span>
+            </button>
+
+            <!-- Built-in Safeguards -->
+            <div class="pt-4 border-t dash-divider space-y-2.5">
+                <div class="font-mono text-[10px] uppercase tracking-wider text-ink-faint font-semibold">Built-in Safeguards</div>
+                <ul class="space-y-2 text-xs text-ink-muted">
+                    <li class="flex items-start gap-2.5">
+                        <i class="fa-solid fa-shield-halved text-emerald-400 mt-0.5 text-[11px] shrink-0"></i>
+                        <span><strong class="text-ink-secondary">Automatic safety snapshot:</strong> saves your current data before restoring so you can roll back instantly.</span>
+                    </li>
+                    <li class="flex items-start gap-2.5">
+                        <i class="fa-solid fa-fingerprint text-sky-400 mt-0.5 text-[11px] shrink-0"></i>
+                        <span><strong class="text-ink-secondary">SHA-256 integrity check:</strong> validates ZIP checksums, blocks path traversal, and allowlists only registered modules.</span>
+                    </li>
+                    <li class="flex items-start gap-2.5">
+                        <i class="fa-solid fa-rotate-left text-amber-400 mt-0.5 text-[11px] shrink-0"></i>
+                        <span><strong class="text-ink-secondary">Atomic rollback:</strong> database changes run in a single transaction—if anything fails, nothing is partially overwritten.</span>
+                    </li>
+                    <li class="flex items-start gap-2.5">
+                        <i class="fa-solid fa-user-lock text-accent mt-0.5 text-[11px] shrink-0"></i>
+                        <span><strong class="text-ink-secondary">Admin lockout guard:</strong> your currently signed-in account stays active and staff-enabled even when restoring older backups.</span>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </section>
+
+    <!-- Saved Backups Library -->
+    <section class="dash-card overflow-hidden">
+        <div class="px-5 py-4 border-b dash-divider flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+                <h2 class="font-display font-bold text-base text-ink">Saved Backups Library</h2>
+                <p class="text-[11px] text-ink-faint mt-0.5">Stored privately in <code class="font-mono text-ink-muted">{{ backup_dir_display }}/</code> — accessible only to authenticated staff.</p>
+            </div>
+            <div class="flex items-center gap-2">
+                <span class="dash-badge dash-badge-slate">{{ saved_count }} file{{ saved_count|pluralize }}</span>
+                <span class="dash-badge dash-badge-blue">{{ total_storage_display }}</span>
+            </div>
+        </div>
+
+        <div class="dash-table-wrap overflow-x-auto">
+            <table class="dash-table">
+                <thead>
+                    <tr>
+                        <th>Backup Archive</th>
+                        <th>Records</th>
+                        <th>Media</th>
+                        <th>Size</th>
+                        <th>Created</th>
+                        <th class="text-right">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for b in backups %}
+                    <tr>
+                        <td class="dash-cell-title">
+                            <div class="flex items-start gap-3 min-w-0">
+                                <span class="w-8 h-8 shrink-0 rounded-lg border {% if b.is_safety %}tint-amber{% elif b.is_valid %}tint-emerald{% else %}tint-red{% endif %} flex items-center justify-center text-xs mt-0.5">
+                                    <i class="fa-solid {% if b.is_safety %}fa-life-ring{% elif b.is_valid %}fa-file-zipper{% else %}fa-triangle-exclamation{% endif %}"></i>
+                                </span>
+                                <div class="min-w-0">
+                                    <div class="flex flex-wrap items-center gap-1.5">
+                                        <span class="font-mono text-xs font-semibold text-ink break-all">{{ b.filename }}</span>
+                                        <span class="dash-badge dash-badge-slate">{{ b.format_ext }}</span>
+                                        {% if b.is_safety %}
+                                        <span class="dash-badge dash-badge-amber">Safety</span>
+                                        {% endif %}
+                                        {% if not b.is_valid %}
+                                        <span class="dash-badge dash-badge-red" title="{{ b.error }}">Invalid</span>
+                                        {% endif %}
+                                    </div>
+                                    {% if b.note %}
+                                    <div class="text-[11px] text-ink-muted mt-0.5 truncate">{{ b.note }}</div>
+                                    {% endif %}
+                                </div>
+                            </div>
+                        </td>
+                        <td data-label="Records">
+                            <div class="font-mono text-xs font-semibold text-ink">{{ b.total_records }}</div>
+                            {% if b.module_count %}
+                            <div class="font-mono text-[10px] text-ink-faint">{{ b.module_count }} module{{ b.module_count|pluralize }}</div>
+                            {% endif %}
+                        </td>
+                        <td data-label="Media">
+                            {% if b.include_media %}
+                            <span class="dash-badge dash-badge-emerald">{{ b.media_count }} file{{ b.media_count|pluralize }}</span>
+                            {% else %}
+                            <span class="text-xs text-ink-faint">Data only</span>
+                            {% endif %}
+                        </td>
+                        <td data-label="Size">
+                            <span class="font-mono text-xs text-ink-secondary">{{ b.size_display }}</span>
+                        </td>
+                        <td data-label="Created">
+                            <div class="text-xs text-ink-secondary whitespace-nowrap">{{ b.created_at|date:"M d, Y H:i" }}</div>
+                            <div class="font-mono text-[10px] text-ink-faint">by {{ b.created_by }}</div>
+                        </td>
+                        <td class="dash-cell-actions">
+                            <div class="flex flex-wrap items-center justify-end gap-1.5">
+                                {% if b.is_valid %}
+                                <button
+                                    type="button"
+                                    class="dash-btn dash-btn-sm"
+                                    data-inspect-url="{% url 'dashboard:backup_inspect' b.filename %}"
+                                    data-filename="{{ b.filename }}"
+                                >
+                                    <i class="fa-solid fa-clock-rotate-left text-[10px] text-accent"></i>
+                                    <span>Restore</span>
+                                </button>
+                                {% endif %}
+                                <a href="{% url 'dashboard:backup_download' b.filename %}" class="dash-btn dash-btn-icon" title="Download backup" aria-label="Download {{ b.filename }}">
+                                    <i class="fa-solid fa-download text-xs"></i>
+                                </a>
+                                <button
+                                    type="button"
+                                    class="dash-btn dash-btn-icon dash-btn-danger"
+                                    title="Delete backup"
+                                    aria-label="Delete {{ b.filename }}"
+                                    data-delete-url="{% url 'dashboard:backup_delete' b.filename %}"
+                                    data-delete-name="{{ b.filename }}"
+                                >
+                                    <i class="fa-solid fa-trash-can text-xs"></i>
+                                </button>
+                            </div>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="6" class="dash-cell-empty text-center py-12 px-4">
+                            <div class="w-12 h-12 mx-auto rounded-2xl border tint-slate flex items-center justify-center text-lg mb-3">
+                                <i class="fa-solid fa-box-open"></i>
+                            </div>
+                            <div class="font-display font-semibold text-sm text-ink">No saved backups yet</div>
+                            <p class="text-xs text-ink-faint mt-1">Create a full snapshot above so you can restore your portfolio content anytime.</p>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+</div>
+
+<!-- Restore Preview & Confirmation Modal -->
+<dialog id="restore-dialog" class="dash-dialog" style="width: min(700px, calc(100vw - 24px));" aria-labelledby="restore-dialog-title">
+    <form id="restore-submit-form" method="post" action="{% url 'dashboard:backup_restore' %}" enctype="multipart/form-data" class="flex flex-col max-h-[82vh]">
+        {% csrf_token %}
+        <input type="hidden" name="source_type" id="restore-source-type" value="saved">
+        <input type="hidden" name="filename" id="restore-filename" value="">
+        <input type="file" name="backup_file" id="restore-hidden-file" class="hidden" aria-hidden="true">
+
+        <!-- Header -->
+        <div class="px-5 py-4 border-b dash-divider flex items-start justify-between gap-3 shrink-0">
+            <div class="min-w-0">
+                <div class="flex flex-wrap items-center gap-2">
+                    <h3 id="restore-dialog-title" class="font-display font-bold text-base text-ink">Configure Restore</h3>
+                    <span id="restore-integrity-badge" class="dash-badge dash-badge-emerald hidden">
+                        <i class="fa-solid fa-circle-check text-[10px]"></i>
+                        <span>Verified</span>
+                    </span>
+                </div>
+                <p id="restore-meta-line" class="font-mono text-[11px] text-ink-muted mt-0.5 truncate"></p>
+            </div>
+            <button type="button" id="restore-dialog-close" class="dash-btn dash-btn-icon shrink-0" aria-label="Close dialog">
+                <i class="fa-solid fa-xmark text-sm"></i>
+            </button>
+        </div>
+
+        <!-- Body -->
+        <div class="p-5 overflow-y-auto space-y-5 flex-1">
+            <!-- Warnings -->
+            <div id="restore-warnings-box" class="hidden p-3 rounded-xl border tint-amber text-xs space-y-1"></div>
+
+            <!-- Restore Mode -->
+            <div class="space-y-2">
+                <div class="font-mono text-[10px] uppercase tracking-wider text-ink-faint font-semibold">Restore Mode</div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <label class="dash-chip-label items-start p-3 rounded-xl w-full">
+                        <input type="radio" name="mode" value="replace" class="dash-chip-input mt-0.5 shrink-0" checked>
+                        <div class="min-w-0">
+                            <div class="text-xs font-semibold text-ink">Replace Selected (Exact)</div>
+                            <div class="text-[11px] text-ink-faint font-normal mt-0.5">Clears selected modules and restores exact records, IDs, and links from the backup.</div>
+                        </div>
+                    </label>
+                    <label class="dash-chip-label items-start p-3 rounded-xl w-full">
+                        <input type="radio" name="mode" value="merge" class="dash-chip-input mt-0.5 shrink-0">
+                        <div class="min-w-0">
+                            <div class="text-xs font-semibold text-ink">Merge / Upsert (Safe)</div>
+                            <div class="text-[11px] text-ink-faint font-normal mt-0.5">Adds new items and updates matching IDs/slugs without deleting extra records.</div>
+                        </div>
+                    </label>
+                </div>
+            </div>
+
+            <!-- Modules Comparison Table -->
+            <div class="space-y-2">
+                <div class="flex items-center justify-between gap-2">
+                    <span class="font-mono text-[10px] uppercase tracking-wider text-ink-faint font-semibold">Modules to Restore</span>
+                    <div class="flex items-center gap-2">
+                        <button type="button" id="restore-select-all" class="font-mono text-[10px] text-accent hover:underline bg-transparent border-0 cursor-pointer p-0">All</button>
+                        <span class="text-ink-faint text-[10px]">&bull;</span>
+                        <button type="button" id="restore-select-none" class="font-mono text-[10px] text-ink-muted hover:text-ink bg-transparent border-0 cursor-pointer p-0">None</button>
+                    </div>
+                </div>
+                <div class="rounded-xl border dash-divider overflow-hidden">
+                    <table class="dash-table text-xs">
+                        <thead>
+                            <tr>
+                                <th class="w-10"></th>
+                                <th>Module</th>
+                                <th class="text-right">In Backup</th>
+                                <th class="text-right">Live DB</th>
+                                <th class="text-right">Diff</th>
+                            </tr>
+                        </thead>
+                        <tbody id="restore-modules-tbody"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Safety & Media Checkboxes -->
+            <div class="space-y-2">
+                <label class="flex items-center gap-3 p-3 rounded-xl dash-surface-subtle cursor-pointer">
+                    <input type="checkbox" name="create_safety_backup" id="restore-safety-toggle" class="dash-checkbox shrink-0" checked>
+                    <div class="min-w-0">
+                        <div class="text-xs font-semibold text-ink">Create safety snapshot before restoring</div>
+                        <div class="text-[11px] text-ink-faint">Recommended — lets you undo this restore with one click.</div>
+                    </div>
+                </label>
+
+                <label id="restore-media-wrap" class="flex items-center gap-3 p-3 rounded-xl dash-surface-subtle cursor-pointer">
+                    <input type="checkbox" name="restore_media" id="restore-media-toggle" class="dash-checkbox shrink-0" checked>
+                    <div class="min-w-0">
+                        <div class="text-xs font-semibold text-ink">Restore uploaded media files</div>
+                        <div id="restore-media-meta" class="text-[11px] text-ink-faint">Copies archived images &amp; files back into storage.</div>
+                    </div>
+                </label>
+
+                <label id="restore-save-upload-wrap" class="hidden flex items-center gap-3 p-3 rounded-xl dash-surface-subtle cursor-pointer">
+                    <input type="checkbox" name="save_upload_to_library" class="dash-checkbox shrink-0">
+                    <div class="min-w-0">
+                        <div class="text-xs font-semibold text-ink">Save uploaded archive to library</div>
+                        <div class="text-[11px] text-ink-faint">Keeps a copy in Saved Backups for future restores.</div>
+                    </div>
+                </label>
+            </div>
+        </div>
+
+        <!-- Footer -->
+        <div class="px-5 py-3.5 border-t dash-divider flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-2 shrink-0">
+            <span id="restore-footer-note" class="text-[11px] text-ink-faint">Changes run inside a single atomic transaction.</span>
+            <div class="flex items-center justify-end gap-2">
+                <button type="button" id="restore-cancel-btn" class="dash-btn dash-btn-sm">Cancel</button>
+                <button type="submit" id="restore-confirm-btn" class="dash-btn dash-btn-primary">
+                    <i class="fa-solid fa-clock-rotate-left text-xs"></i>
+                    <span>Restore Selected</span>
+                </button>
+            </div>
+        </div>
+    </form>
+</dialog>
+
+<!-- Delete Confirmation Modal -->
+<dialog id="delete-backup-dialog" class="dash-dialog" aria-labelledby="delete-backup-title">
+    <form id="delete-backup-form" method="post" action="" class="p-6 space-y-5">
+        {% csrf_token %}
+        <div class="flex items-start gap-4">
+            <div class="w-11 h-11 shrink-0 rounded-2xl border tint-red flex items-center justify-center text-base">
+                <i class="fa-solid fa-trash-can"></i>
+            </div>
+            <div class="min-w-0">
+                <h3 id="delete-backup-title" class="font-display font-bold text-base text-ink">Delete Backup Snapshot?</h3>
+                <p class="text-xs text-ink-muted mt-1">
+                    Permanently remove <strong id="delete-backup-name" class="font-mono text-ink break-all"></strong> from saved backups. This cannot be undone.
+                </p>
+            </div>
+        </div>
+        <div class="flex items-center justify-end gap-2 pt-2 border-t dash-divider">
+            <button type="button" id="delete-backup-cancel" class="dash-btn dash-btn-sm">Cancel</button>
+            <button type="submit" class="dash-btn dash-btn-danger">
+                <i class="fa-solid fa-trash-can text-xs"></i>
+                <span>Delete Backup</span>
+            </button>
+        </div>
+    </form>
+</dialog>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+    'use strict';
+
+    function getCookie(name) {
+        const match = document.cookie.match(new RegExp('(^|;\\s*)' + name + '=([^;]*)'));
+        return match ? decodeURIComponent(match[2]) : '';
+    }
+
+    // ------------------------------------------------------------------
+    // Create Backup Selection Logic
+    // ------------------------------------------------------------------
+    const createForm = document.getElementById('backup-create-form');
+    const modChecks = Array.from(document.querySelectorAll('[data-module-check]'));
+    const modCountEl = document.getElementById('backup-selected-modules');
+    const recCountEl = document.getElementById('backup-selected-records');
+    const depHintEl = document.getElementById('backup-dep-hint');
+    const formatSelect = document.getElementById('backup-format');
+    const mediaToggle = document.getElementById('include-media');
+    const mediaWrap = document.getElementById('include-media-wrap');
+    const quickBackupBtn = document.getElementById('quick-backup-btn');
+
+    function updateCreateStats() {
+        const checked = modChecks.filter((c) => c.checked);
+        const checkedSet = new Set(checked.map((c) => c.value));
+        const totalRecords = checked.reduce((sum, c) => sum + (parseInt(c.dataset.recordCount || '0', 10) || 0), 0);
+
+        if (modCountEl) modCountEl.textContent = String(checked.length);
+        if (recCountEl) recCountEl.textContent = String(totalRecords);
+
+        // Check for unselected parent dependencies
+        const missingDeps = new Set();
+        checked.forEach((c) => {
+            const deps = (c.dataset.deps || '').split(',').filter(Boolean);
+            deps.forEach((d) => {
+                if (!checkedSet.has(d)) missingDeps.add(d);
+            });
+        });
+
+        if (depHintEl) {
+            if (missingDeps.size > 0) {
+                depHintEl.textContent = 'Missing related: ' + Array.from(missingDeps).join(', ');
+                depHintEl.classList.remove('hidden');
+            } else {
+                depHintEl.classList.add('hidden');
+            }
+        }
+    }
+
+    modChecks.forEach((c) => c.addEventListener('change', updateCreateStats));
+
+    document.querySelectorAll('[data-select-preset]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            const mode = btn.dataset.selectPreset;
+            modChecks.forEach((c) => {
+                if (mode === 'all') c.checked = true;
+                else if (mode === 'none') c.checked = false;
+                else if (mode === 'content') c.checked = c.dataset.isUser !== 'true';
+            });
+            updateCreateStats();
+        });
+    });
+
+    document.querySelectorAll('[data-toggle-group]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            const group = btn.closest('[data-backup-group]');
+            if (!group) return;
+            const checks = Array.from(group.querySelectorAll('[data-module-check]'));
+            const allChecked = checks.every((c) => c.checked);
+            checks.forEach((c) => { c.checked = !allChecked; });
+            updateCreateStats();
+        });
+    });
+
+    function syncMediaFormat() {
+        if (!formatSelect || !mediaToggle || !mediaWrap) return;
+        const isJson = formatSelect.value === 'json';
+        mediaToggle.disabled = isJson;
+        if (isJson) mediaToggle.checked = false;
+        mediaWrap.classList.toggle('opacity-50', isJson);
+    }
+
+    if (formatSelect) {
+        formatSelect.addEventListener('change', syncMediaFormat);
+        syncMediaFormat();
+    }
+
+    if (quickBackupBtn && createForm) {
+        quickBackupBtn.addEventListener('click', () => {
+            modChecks.forEach((c) => { c.checked = true; });
+            if (formatSelect) formatSelect.value = 'zip';
+            syncMediaFormat();
+            if (mediaToggle) mediaToggle.checked = true;
+            updateCreateStats();
+            let hidden = createForm.querySelector('input[name="delivery"][type="hidden"]');
+            if (!hidden) {
+                hidden = document.createElement('input');
+                hidden.type = 'hidden';
+                hidden.name = 'delivery';
+                createForm.appendChild(hidden);
+            }
+            hidden.value = 'save';
+            createForm.submit();
+        });
+    }
+
+    if (createForm) {
+        createForm.addEventListener('submit', (e) => {
+            if (!modChecks.some((c) => c.checked)) {
+                e.preventDefault();
+                window.alert('Select at least one module to back up.');
+            }
+        });
+    }
+
+    updateCreateStats();
+
+    // ------------------------------------------------------------------
+    // Restore Preview Modal (<dialog>)
+    // ------------------------------------------------------------------
+    const restoreDialog = document.getElementById('restore-dialog');
+    const restoreForm = document.getElementById('restore-submit-form');
+    const restoreSourceType = document.getElementById('restore-source-type');
+    const restoreFilename = document.getElementById('restore-filename');
+    const restoreHiddenFile = document.getElementById('restore-hidden-file');
+    const restoreMetaLine = document.getElementById('restore-meta-line');
+    const restoreIntegrityBadge = document.getElementById('restore-integrity-badge');
+    const restoreWarningsBox = document.getElementById('restore-warnings-box');
+    const restoreTbody = document.getElementById('restore-modules-tbody');
+    const restoreMediaWrap = document.getElementById('restore-media-wrap');
+    const restoreMediaToggle = document.getElementById('restore-media-toggle');
+    const restoreMediaMeta = document.getElementById('restore-media-meta');
+    const restoreSaveUploadWrap = document.getElementById('restore-save-upload-wrap');
+    const restoreConfirmBtn = document.getElementById('restore-confirm-btn');
+    const restoreFooterNote = document.getElementById('restore-footer-note');
+
+    function closeRestoreDialog() {
+        if (restoreDialog && restoreDialog.open) restoreDialog.close();
+    }
+
+    document.getElementById('restore-dialog-close')?.addEventListener('click', closeRestoreDialog);
+    document.getElementById('restore-cancel-btn')?.addEventListener('click', closeRestoreDialog);
+    restoreDialog?.addEventListener('click', (e) => {
+        if (e.target === restoreDialog) closeRestoreDialog();
+    });
+
+    function syncRestoreConfirmState() {
+        const checks = Array.from(restoreTbody.querySelectorAll('input[name="modules"]'));
+        const checkedCount = checks.filter((c) => c.checked).length;
+        const modeInput = restoreForm.querySelector('input[name="mode"]:checked');
+        const mode = modeInput ? modeInput.value : 'replace';
+
+        restoreConfirmBtn.disabled = checkedCount === 0;
+        const label = restoreConfirmBtn.querySelector('span');
+        if (label) {
+            label.textContent = mode === 'replace'
+                ? `Replace & Restore (${checkedCount})`
+                : `Merge & Restore (${checkedCount})`;
+        }
+        if (restoreFooterNote) {
+            restoreFooterNote.textContent = mode === 'replace'
+                ? 'Selected modules will be replaced inside one atomic transaction.'
+                : 'New items are added and matching records are updated safely.';
+        }
+    }
+
+    restoreForm?.querySelectorAll('input[name="mode"]').forEach((r) => {
+        r.addEventListener('change', syncRestoreConfirmState);
+    });
+
+    document.getElementById('restore-select-all')?.addEventListener('click', () => {
+        restoreTbody.querySelectorAll('input[name="modules"]').forEach((c) => { c.checked = true; });
+        syncRestoreConfirmState();
+    });
+
+    document.getElementById('restore-select-none')?.addEventListener('click', () => {
+        restoreTbody.querySelectorAll('input[name="modules"]').forEach((c) => { c.checked = false; });
+        syncRestoreConfirmState();
+    });
+
+    function openRestoreModal(data, uploadedFile) {
+        const m = data.manifest || {};
+        restoreSourceType.value = data.source_type || (uploadedFile ? 'upload' : 'saved');
+        restoreFilename.value = uploadedFile ? '' : (data.filename || '');
+
+        if (uploadedFile && restoreHiddenFile && typeof DataTransfer !== 'undefined') {
+            const dt = new DataTransfer();
+            dt.items.add(uploadedFile);
+            restoreHiddenFile.files = dt.files;
+        } else if (restoreHiddenFile) {
+            restoreHiddenFile.value = '';
+        }
+
+        const created = m.created_at ? new Date(m.created_at).toLocaleString() : 'Unknown date';
+        const parts = [data.filename || 'backup', data.file_size_display || '', `${m.total_records || 0} records`, created];
+        if (m.note) parts.push(`"${m.note}"`);
+        restoreMetaLine.textContent = parts.filter(Boolean).join(' • ');
+
+        restoreIntegrityBadge.classList.toggle('hidden', !m.integrity_verified);
+
+        // Warnings
+        const warnings = data.warnings || [];
+        restoreWarningsBox.innerHTML = '';
+        if (warnings.length > 0) {
+            warnings.forEach((w) => {
+                const row = document.createElement('div');
+                row.textContent = w;
+                restoreWarningsBox.appendChild(row);
+            });
+            restoreWarningsBox.classList.remove('hidden');
+        } else {
+            restoreWarningsBox.classList.add('hidden');
+        }
+
+        // Media option
+        const hasMedia = (m.media_count || 0) > 0;
+        restoreMediaToggle.checked = hasMedia;
+        restoreMediaToggle.disabled = !hasMedia;
+        restoreMediaWrap.classList.toggle('opacity-50', !hasMedia);
+        restoreMediaMeta.textContent = hasMedia
+            ? `Restores ${m.media_count} archived media file(s) (${data.media_size_display || ''}).`
+            : 'This backup contains database records only (no media files).';
+
+        // Save upload option
+        restoreSaveUploadWrap.classList.toggle('hidden', !uploadedFile);
+
+        // Populate module comparison table using safe DOM methods
+        restoreTbody.innerHTML = '';
+        (data.modules || []).forEach((mod) => {
+            const tr = document.createElement('tr');
+
+            const tdCheck = document.createElement('td');
+            tdCheck.className = 'dash-cell-check';
+            const chk = document.createElement('input');
+            chk.type = 'checkbox';
+            chk.name = 'modules';
+            chk.value = mod.slug;
+            chk.checked = true;
+            chk.className = 'dash-checkbox';
+            chk.addEventListener('change', syncRestoreConfirmState);
+            tdCheck.appendChild(chk);
+
+            const tdName = document.createElement('td');
+            tdName.className = 'dash-cell-title';
+            const nameWrap = document.createElement('div');
+            nameWrap.className = 'flex items-center gap-2';
+            const icon = document.createElement('i');
+            icon.className = `${mod.icon || 'fa-solid fa-cube'} text-xs w-4 text-center opacity-75`;
+            const nameText = document.createElement('span');
+            nameText.className = 'font-medium text-ink';
+            nameText.textContent = mod.name;
+            nameWrap.appendChild(icon);
+            nameWrap.appendChild(nameText);
+            tdName.appendChild(nameWrap);
+
+            const tdBackup = document.createElement('td');
+            tdBackup.dataset.label = 'In Backup';
+            tdBackup.className = 'text-right font-mono text-ink font-semibold';
+            tdBackup.textContent = String(mod.backup_count);
+
+            const tdLive = document.createElement('td');
+            tdLive.dataset.label = 'Live DB';
+            tdLive.className = 'text-right font-mono text-ink-muted';
+            tdLive.textContent = String(mod.current_count);
+
+            const tdDiff = document.createElement('td');
+            tdDiff.dataset.label = 'Diff';
+            tdDiff.className = 'text-right font-mono';
+            const badge = document.createElement('span');
+            if (mod.diff > 0) {
+                badge.className = 'dash-badge dash-badge-emerald';
+                badge.textContent = `+${mod.diff}`;
+            } else if (mod.diff < 0) {
+                badge.className = 'dash-badge dash-badge-red';
+                badge.textContent = String(mod.diff);
+            } else {
+                badge.className = 'dash-badge dash-badge-slate';
+                badge.textContent = '0';
+            }
+            tdDiff.appendChild(badge);
+
+            tr.appendChild(tdCheck);
+            tr.appendChild(tdName);
+            tr.appendChild(tdBackup);
+            tr.appendChild(tdLive);
+            tr.appendChild(tdDiff);
+            restoreTbody.appendChild(tr);
+        });
+
+        syncRestoreConfirmState();
+        if (restoreDialog && !restoreDialog.open) restoreDialog.showModal();
+    }
+
+    // Saved backup inspect triggers
+    document.querySelectorAll('[data-inspect-url]').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+            const url = btn.dataset.inspectUrl;
+            const prevHtml = btn.innerHTML;
+            btn.disabled = true;
+            btn.textContent = 'Loading...';
+            try {
+                const res = await fetch(url, { headers: { 'X-Requested-With': 'XMLHttpRequest' } });
+                const data = await res.json();
+                if (!res.ok || !data.ok) {
+                    window.alert(data.error || 'Could not inspect backup.');
+                    return;
+                }
+                openRestoreModal(data, null);
+            } catch (err) {
+                window.alert('Network error while inspecting backup.');
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = prevHtml;
+            }
+        });
+    });
+
+    // Uploaded file preview trigger
+    const uploadInput = document.getElementById('upload-backup-input');
+    const previewUploadBtn = document.getElementById('preview-upload-btn');
+    const uploadErrorBox = document.getElementById('upload-error');
+    const uploadErrorText = document.getElementById('upload-error-text');
+
+    function showUploadError(msg) {
+        if (!uploadErrorBox || !uploadErrorText) return;
+        uploadErrorText.textContent = msg;
+        uploadErrorBox.classList.toggle('hidden', !msg);
+    }
+
+    uploadInput?.addEventListener('change', () => {
+        const hasFile = Boolean(uploadInput.files && uploadInput.files.length > 0);
+        if (previewUploadBtn) previewUploadBtn.disabled = !hasFile;
+        showUploadError('');
+    });
+
+    previewUploadBtn?.addEventListener('click', async () => {
+        const file = uploadInput?.files?.[0];
+        if (!file) return;
+        showUploadError('');
+        const prevHtml = previewUploadBtn.innerHTML;
+        previewUploadBtn.disabled = true;
+        previewUploadBtn.textContent = 'Inspecting...';
+        try {
+            const fd = new FormData();
+            fd.append('backup_file', file);
+            const res = await fetch("{% url 'dashboard:backup_preview' %}", {
+                method: 'POST',
+                headers: {
+                    'X-CSRFToken': getCookie('csrftoken'),
+                    'X-Requested-With': 'XMLHttpRequest',
+                },
+                body: fd,
+            });
+            const data = await res.json();
+            if (!res.ok || !data.ok) {
+                showUploadError(data.error || 'Invalid backup file.');
+                return;
+            }
+            openRestoreModal(data, file);
+        } catch (err) {
+            showUploadError('Network error while inspecting the uploaded file.');
+        } finally {
+            previewUploadBtn.disabled = false;
+            previewUploadBtn.innerHTML = prevHtml;
+        }
+    });
+
+    // ------------------------------------------------------------------
+    // Delete Confirmation Modal
+    // ------------------------------------------------------------------
+    const deleteDialog = document.getElementById('delete-backup-dialog');
+    const deleteForm = document.getElementById('delete-backup-form');
+    const deleteName = document.getElementById('delete-backup-name');
+
+    document.querySelectorAll('[data-delete-url]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            deleteForm.action = btn.dataset.deleteUrl;
+            deleteName.textContent = btn.dataset.deleteName || 'this backup';
+            if (deleteDialog && !deleteDialog.open) deleteDialog.showModal();
+        });
+    });
+
+    document.getElementById('delete-backup-cancel')?.addEventListener('click', () => {
+        if (deleteDialog && deleteDialog.open) deleteDialog.close();
+    });
+    deleteDialog?.addEventListener('click', (e) => {
+        if (e.target === deleteDialog) deleteDialog.close();
+    });
+})();
+</script>
+{% endblock %}

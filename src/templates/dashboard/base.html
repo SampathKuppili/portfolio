@@ -98,6 +98,12 @@
                             <span class="hide-on-collapse truncate">Analytics</span>
                         </span>
                     </a>
+                    <a href="{% url 'dashboard:backups' %}" data-nav-label="backup restore export import snapshot archive" class="dash-nav-item {% if active_nav == 'backups' %}active{% endif %}" title="Backup &amp; Restore">
+                        <span class="flex items-center gap-2.5 min-w-0">
+                            <i class="fa-solid fa-box-archive nav-icon w-4 text-center text-xs"></i>
+                            <span class="hide-on-collapse truncate">Backup &amp; Restore</span>
+                        </span>
+                    </a>
                 </nav>
             </div>
 
@@ -230,6 +236,10 @@
             </a>
             <a href="{% url 'dashboard:analytics' %}" data-cmd-item data-cmd-search="analytics charts system" class="dash-nav-item">
                 <span class="flex items-center gap-2.5"><i class="fa-solid fa-chart-line w-4 text-center text-xs"></i>Analytics</span>
+                <span class="font-mono text-[10px] text-ink-faint">Workspace</span>
+            </a>
+            <a href="{% url 'dashboard:backups' %}" data-cmd-item data-cmd-search="backup restore export import snapshot archive" class="dash-nav-item">
+                <span class="flex items-center gap-2.5"><i class="fa-solid fa-box-archive w-4 text-center text-xs"></i>Backup &amp; Restore</span>
                 <span class="font-mono text-[10px] text-ink-faint">Workspace</span>
             </a>
             {% for m in dashboard_quick_modules %}

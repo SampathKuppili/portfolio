@@ -5,6 +5,10 @@
 {% block header_title %}Overview{% endblock %}
 
 {% block topbar_actions %}
+<a href="{% url 'dashboard:backups' %}" class="dash-btn dash-btn-sm hidden sm:inline-flex" title="Backup &amp; Restore">
+    <i class="fa-solid fa-box-archive text-[11px] text-ink-muted"></i>
+    <span>Backups</span>
+</a>
 <a href="{% url 'dashboard:module_create' 'projects' %}" class="dash-btn dash-btn-primary dash-btn-sm hidden md:inline-flex">
     <i class="fa-solid fa-plus text-[10px]"></i>
     <span>Add Project</span>
