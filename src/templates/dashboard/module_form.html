@@ -1,0 +1,195 @@
+{% extends "dashboard/base.html" %}
+{% load dashboard_tags %}
+
+{% block title %}{{ page_heading }}{% endblock %}
+{% block header_title %}
+<a href="{{ list_url }}" class="hidden sm:inline text-ink-faint font-normal hover:text-ink transition-colors">{{ mod.name }}</a>
+<span class="hidden sm:inline text-ink-faint font-normal"> / </span>
+<span>{% if is_edit %}Edit {{ mod.singular }}{% else %}New {{ mod.singular }}{% endif %}</span>
+{% endblock %}
+
+{% block topbar_actions %}
+{% if is_edit and public_url %}
+<a href="{{ public_url }}" target="_blank" rel="noopener" class="dash-btn dash-btn-sm hidden sm:inline-flex">
+    <i class="fa-solid fa-arrow-up-right-from-square text-[10px]"></i>
+    <span>View Live</span>
+</a>
+{% endif %}
+{% endblock %}
+
+{% block content %}
+<form method="post" enctype="multipart/form-data" class="space-y-6" novalidate>
+    {% csrf_token %}
+
+    <!-- Form Header -->
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div class="flex items-center gap-3 min-w-0">
+            <a href="{{ list_url }}" class="dash-btn dash-btn-icon" aria-label="Back to {{ mod.name }}">
+                <i class="fa-solid fa-arrow-left text-xs"></i>
+            </a>
+            <div class="min-w-0">
+                <h2 class="font-display font-bold text-xl text-ink truncate">{{ page_heading }}</h2>
+                {% if is_edit %}<p class="font-mono text-[11px] text-ink-faint truncate">ID #{{ obj.pk }} &bull; {{ obj }}</p>{% endif %}
+            </div>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+            {% if is_edit and duplicate_url %}
+            <button type="submit" formaction="{{ duplicate_url }}" class="dash-btn dash-btn-sm">
+                <i class="fa-regular fa-copy text-[11px]"></i>
+                <span>Duplicate</span>
+            </button>
+            {% endif %}
+            {% if is_edit and delete_url %}
+            <a href="{{ delete_url }}" class="dash-btn dash-btn-danger dash-btn-sm">
+                <i class="fa-solid fa-trash-can text-[11px]"></i>
+                <span>Delete</span>
+            </a>
+            {% endif %}
+            <button type="submit" class="dash-btn dash-btn-primary">
+                <i class="fa-solid fa-floppy-disk text-xs"></i>
+                <span>Save {{ mod.singular }}</span>
+            </button>
+        </div>
+    </div>
+
+    {% if form.non_field_errors %}
+    <div class="px-4 py-3 rounded-xl border tint-red text-xs space-y-1">
+        {% for err in form.non_field_errors %}
+        <div class="flex items-center gap-2"><i class="fa-solid fa-circle-exclamation"></i><span>{{ err }}</span></div>
+        {% endfor %}
+    </div>
+    {% endif %}
+
+    <!-- 2-Column Layout -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        <!-- Main Column -->
+        <div class="{% if side_sections %}lg:col-span-8{% else %}lg:col-span-12{% endif %} space-y-5">
+            {% for section in main_sections %}
+            <section class="dash-card p-5 lg:p-6 space-y-4">
+                <div class="border-b dash-divider pb-3">
+                    <h3 class="font-display font-semibold text-sm text-ink">{{ section.title }}</h3>
+                    {% if section.description %}<p class="text-[11px] text-ink-faint mt-0.5">{{ section.description }}</p>{% endif %}
+                </div>
+                <div class="space-y-4">
+                    {% for field in section.fields %}
+                    {% include "dashboard/_form_field.html" with field=field %}
+                    {% endfor %}
+                </div>
+            </section>
+            {% endfor %}
+
+            {% if inline_formset %}
+            <section class="dash-card p-5 lg:p-6 space-y-4" id="inline-items-section" data-inline-formset data-prefix="{{ inline_formset.prefix }}">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b dash-divider pb-3">
+                    <div>
+                        <h3 class="font-display font-semibold text-sm text-ink">{{ mod.inline_title|default:"Related Items" }}</h3>
+                        {% if mod.inline_description %}<p class="text-[11px] text-ink-faint mt-0.5">{{ mod.inline_description }}</p>{% endif %}
+                    </div>
+                    <button type="button" class="dash-btn dash-btn-sm self-start sm:self-auto" data-inline-add>
+                        <i class="fa-solid fa-plus text-[10px]"></i>
+                        <span>{{ mod.inline_add_label|default:"Add Item" }}</span>
+                    </button>
+                </div>
+
+                {{ inline_formset.management_form }}
+
+                {% if inline_formset.non_form_errors %}
+                <div class="px-3.5 py-2.5 rounded-xl border tint-red text-xs space-y-1">
+                    {% for err in inline_formset.non_form_errors %}
+                    <div>{{ err }}</div>
+                    {% endfor %}
+                </div>
+                {% endif %}
+
+                <div class="space-y-3" data-inline-list>
+                    {% for iform in inline_formset %}
+                    <div class="p-3.5 rounded-xl dash-surface-subtle space-y-3" data-inline-row>
+                        {% for hidden in iform.hidden_fields %}{{ hidden }}{% endfor %}
+                        <div class="flex flex-col sm:flex-row gap-3 items-stretch sm:items-start">
+                            <div class="flex-1 min-w-0 space-y-1">
+                                <label class="block text-[11px] font-semibold text-ink-secondary">Bullet Description</label>
+                                {{ iform.description }}
+                                {% if iform.description.errors %}
+                                <p class="text-xs text-red-400">{{ iform.description.errors.0 }}</p>
+                                {% endif %}
+                            </div>
+                            <div class="flex sm:flex-col items-end sm:items-stretch justify-between gap-2 sm:w-24 shrink-0">
+                                <div class="w-24 sm:w-full space-y-1">
+                                    <label class="block text-[11px] font-semibold text-ink-secondary">Order</label>
+                                    {{ iform.order }}
+                                </div>
+                                {% if inline_formset.can_delete %}
+                                <span class="hidden">{{ iform.DELETE }}</span>
+                                <button type="button" class="dash-btn dash-btn-sm dash-btn-danger w-auto sm:w-full justify-center" data-inline-remove>
+                                    <i class="fa-solid fa-trash-can text-[10px]"></i>
+                                    <span>Remove</span>
+                                </button>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+
+                <template data-inline-template>
+                    <div class="p-3.5 rounded-xl dash-surface-subtle space-y-3" data-inline-row>
+                        {% for hidden in inline_formset.empty_form.hidden_fields %}{{ hidden }}{% endfor %}
+                        <div class="flex flex-col sm:flex-row gap-3 items-stretch sm:items-start">
+                            <div class="flex-1 min-w-0 space-y-1">
+                                <label class="block text-[11px] font-semibold text-ink-secondary">Bullet Description</label>
+                                {{ inline_formset.empty_form.description }}
+                            </div>
+                            <div class="flex sm:flex-col items-end sm:items-stretch justify-between gap-2 sm:w-24 shrink-0">
+                                <div class="w-24 sm:w-full space-y-1">
+                                    <label class="block text-[11px] font-semibold text-ink-secondary">Order</label>
+                                    {{ inline_formset.empty_form.order }}
+                                </div>
+                                {% if inline_formset.can_delete %}
+                                <span class="hidden">{{ inline_formset.empty_form.DELETE }}</span>
+                                <button type="button" class="dash-btn dash-btn-sm dash-btn-danger w-auto sm:w-full justify-center" data-inline-remove>
+                                    <i class="fa-solid fa-trash-can text-[10px]"></i>
+                                    <span>Remove</span>
+                                </button>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+                </template>
+            </section>
+            {% endif %}
+        </div>
+
+        <!-- Side Column -->
+        {% if side_sections %}
+        <div class="lg:col-span-4 space-y-5">
+            {% for section in side_sections %}
+            <section class="dash-card p-5 space-y-4">
+                <div class="border-b dash-divider pb-3">
+                    <h3 class="font-display font-semibold text-sm text-ink">{{ section.title }}</h3>
+                    {% if section.description %}<p class="text-[11px] text-ink-faint mt-0.5">{{ section.description }}</p>{% endif %}
+                </div>
+                <div class="space-y-4">
+                    {% for field in section.fields %}
+                    {% include "dashboard/_form_field.html" with field=field %}
+                    {% endfor %}
+                </div>
+            </section>
+            {% endfor %}
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- Bottom Action Bar -->
+    <div class="dash-card p-3.5 sm:p-4 flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-2.5">
+        <a href="{{ list_url }}" class="dash-btn w-full sm:w-auto">Cancel</a>
+        <div class="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 w-full sm:w-auto">
+            <button type="submit" name="save_and_add" value="1" class="dash-btn text-xs sm:text-[13px]">Save &amp; Add</button>
+            <button type="submit" name="save_and_continue" value="1" class="dash-btn text-xs sm:text-[13px]">Save &amp; Edit</button>
+            <button type="submit" class="dash-btn dash-btn-primary col-span-2 sm:col-span-1">
+                <i class="fa-solid fa-check text-xs"></i>
+                <span>Save {{ mod.singular }}</span>
+            </button>
+        </div>
+    </div>
+</form>
+{% endblock %}

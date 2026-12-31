@@ -1,0 +1,101 @@
+{% load dashboard_tags %}
+<div class="space-y-1.5">
+    {% if field|is_checkbox_field %}
+    <label class="flex items-start gap-3 p-3 rounded-xl dash-surface-subtle cursor-pointer hover:border-red-500/40 transition-colors">
+        <div class="pt-0.5">{{ field }}</div>
+        <div class="min-w-0">
+            <span class="block text-sm font-medium text-ink">{{ field.label }}</span>
+            {% if field.help_text %}<span class="block text-[11px] text-ink-faint mt-0.5">{{ field.help_text }}</span>{% endif %}
+        </div>
+    </label>
+
+    {% elif field|is_multi_chip_field %}
+    <label class="block text-xs font-semibold text-ink-secondary">{{ field.label }}</label>
+    {% if field.help_text %}<p class="text-[11px] text-ink-faint">{{ field.help_text }}</p>{% endif %}
+    <div class="dash-chip-grid pt-1">
+        {% for choice in field %}
+        <label class="dash-chip-label" for="{{ choice.id_for_label }}">
+            {{ choice.tag }}
+            <span>{{ choice.choice_label }}</span>
+        </label>
+        {% empty %}
+        <p class="text-xs text-ink-faint">No options available yet.</p>
+        {% endfor %}
+    </div>
+
+    {% elif field|is_file_field %}
+    <label class="block text-xs font-semibold text-ink-secondary">{{ field.label }}</label>
+    <div class="dash-dropzone" data-dropzone data-upload-type="{% if field|is_image_field %}image{% else %}file{% endif %}">
+        {{ field }}
+        {% with url=field|get_file_url fname=field|get_file_name %}
+        <div data-dropzone-preview class="mb-3 {% if not url %}hidden{% endif %}">
+            {% if url %}
+                {% if field|is_image_field %}
+                <img src="{{ url }}" alt="{{ field.label }}">
+                {% else %}
+                <div class="inline-flex items-center gap-2 px-3 py-2 rounded-lg dash-surface-subtle text-xs font-mono">
+                    <i class="fa-solid fa-file-lines text-accent"></i>
+                    <span>{{ fname }}</span>
+                </div>
+                {% endif %}
+            {% endif %}
+        </div>
+        {% endwith %}
+        <div class="space-y-1 pointer-events-none">
+            <i class="fa-solid fa-cloud-arrow-up text-lg text-ink-faint"></i>
+            <p class="text-xs font-medium text-ink-secondary">Drop file here or <span class="text-accent">browse</span></p>
+            <p data-dropzone-meta class="font-mono text-[10px] text-ink-faint">
+                {% with fname=field|get_file_name %}{% if fname %}Current: {{ fname }}{% elif field|is_image_field %}PNG, JPG, WebP, SVG{% else %}PDF, DOC, DOCX{% endif %}{% endwith %}
+            </p>
+        </div>
+    </div>
+    {% if field|get_file_url %}
+    <div class="flex items-center justify-between text-[11px] pt-1">
+        <a href="{{ field|get_file_url }}" target="_blank" rel="noopener" class="text-accent hover:underline font-mono">
+            Open current file &nearr;
+        </a>
+        <label class="inline-flex items-center gap-1.5 text-ink-muted cursor-pointer">
+            <input type="checkbox" name="{{ field.html_name }}-clear" id="{{ field.html_name }}-clear_id" class="dash-checkbox">
+            <span>Remove file</span>
+        </label>
+    </div>
+    {% endif %}
+
+    {% elif field|is_range_field %}
+    <div class="flex items-center justify-between">
+        <label for="{{ field.id_for_label }}" class="block text-xs font-semibold text-ink-secondary">{{ field.label }}</label>
+        <span data-range-label="{{ field.id_for_label }}" class="font-mono text-xs text-accent font-semibold">{{ field.value|default:50 }}%</span>
+    </div>
+    <div class="flex items-center gap-3">
+        <input type="range" min="1" max="100" value="{{ field.value|default:50 }}" data-range-for="{{ field.id_for_label }}" class="dash-range flex-1" aria-label="{{ field.label }} slider">
+        <div class="w-20 shrink-0">{{ field }}</div>
+    </div>
+
+    {% elif field|is_icon_field %}
+    <label for="{{ field.id_for_label }}" class="block text-xs font-semibold text-ink-secondary">{{ field.label }}</label>
+    <div class="flex items-center gap-2.5">
+        <div class="w-10 h-10 shrink-0 rounded-xl dash-surface-subtle flex items-center justify-center text-lg text-ink">
+            <i data-icon-target="{{ field.id_for_label }}" class="{{ field.value|default:'fa-solid fa-icons' }}"></i>
+        </div>
+        <div class="flex-1 min-w-0">{{ field }}</div>
+    </div>
+
+    {% else %}
+    <label for="{{ field.id_for_label }}" class="block text-xs font-semibold text-ink-secondary">
+        {{ field.label }}{% if field.field.required %} <span class="text-accent">*</span>{% endif %}
+    </label>
+    {{ field }}
+    {% endif %}
+
+    {% if field.help_text and not field|is_checkbox_field and not field|is_multi_chip_field %}
+    <p class="text-[11px] text-ink-faint">{{ field.help_text }}</p>
+    {% endif %}
+
+    {% if field.errors %}
+    <ul class="space-y-0.5 text-xs text-red-400">
+        {% for error in field.errors %}
+        <li class="flex items-center gap-1.5"><i class="fa-solid fa-circle-exclamation text-[10px]"></i>{{ error }}</li>
+        {% endfor %}
+    </ul>
+    {% endif %}
+</div>

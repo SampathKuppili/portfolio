@@ -20,33 +20,33 @@
             <div class="flex flex-col md:flex-row items-center md:items-start gap-10 fade-in">
                 <div class="flex-shrink-0">
                     {% if profile.profile_image %}
-                    <img src="{{ profile.profile_image.url }}" alt="{{ profile.name }}" class="w-56 h-56 rounded-2xl object-cover shadow-lg" style="border: 3px solid var(--color-primary);">
+                    <img src="{{ profile.profile_image.url }}" alt="{{ profile.name }}" class="w-44 h-44 sm:w-56 sm:h-56 rounded-2xl object-cover shadow-lg" style="border: 3px solid var(--color-primary);">
                     {% else %}
-                    <div class="w-56 h-56 rounded-2xl flex items-center justify-center" style="background: var(--bg-secondary); border: 3px solid var(--border-color);">
+                    <div class="w-44 h-44 sm:w-56 sm:h-56 rounded-2xl flex items-center justify-center" style="background: var(--bg-secondary); border: 3px solid var(--border-color);">
                         <i class="fa-solid fa-user text-5xl" style="color: var(--text-muted);"></i>
                     </div>
                     {% endif %}
                 </div>
-                <div>
+                <div class="w-full min-w-0 text-center md:text-left">
                     <h2 class="text-2xl font-bold mb-1" style="color: var(--text-primary);">{{ profile.name }}</h2>
                     <p class="text-lg font-medium mb-4" style="color: var(--color-primary);">{{ profile.designation }}</p>
                     <div class="prose max-w-none" style="color: var(--text-secondary); line-height: 1.8;">
                         {{ profile.about|linebreaksbr }}
                     </div>
 
-                    <div class="flex flex-wrap gap-4 mt-6 text-sm" style="color: var(--text-secondary);">
+                    <div class="flex flex-wrap justify-center md:justify-start gap-x-5 gap-y-2.5 mt-6 text-sm" style="color: var(--text-secondary);">
                         {% if profile.location %}
                         <span><i class="fa-solid fa-location-dot" style="color: var(--color-primary);"></i> {{ profile.location }}</span>
                         {% endif %}
                         {% if profile.email %}
-                        <span><i class="fa-solid fa-envelope" style="color: var(--color-primary);"></i> {{ profile.email }}</span>
+                        <span class="break-all"><i class="fa-solid fa-envelope" style="color: var(--color-primary);"></i> {{ profile.email }}</span>
                         {% endif %}
                         {% if profile.is_available %}
                         <span class="hero-badge"><span class="dot"></span> Available for hire</span>
                         {% endif %}
                     </div>
 
-                    <div class="flex gap-3 mt-6">
+                    <div class="flex flex-wrap justify-center md:justify-start gap-3 mt-6 mb-5">
                         {% if profile.resume %}
                         <a href="{% url 'portfolio:resume_download' %}" class="btn btn-primary">
                             <i class="fa-solid fa-download"></i> Download Resume

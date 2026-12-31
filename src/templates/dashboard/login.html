@@ -4,99 +4,88 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Admin Login | Portfolio Control Panel</title>
-
+    <title>Sign In | Portfolio Admin</title>
+    <script>
+        (function () {
+            try {
+                var saved = localStorage.getItem('dashboard-theme');
+                if (saved === 'light' || saved === 'dark') {
+                    document.documentElement.dataset.theme = saved;
+                }
+            } catch (e) {}
+        })();
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
     <script src="https://cdn.tailwindcss.com"></script>
-
-    <style>
-        body {
-            background: radial-gradient(circle at top center, #102129 0%, #060a0d 100%);
-            min-height: 100vh;
-            font-family: 'Inter', sans-serif;
-        }
-        .login-card {
-            background: rgba(14, 23, 29, 0.7);
-            backdrop-filter: blur(20px);
-            -webkit-backdrop-filter: blur(20px);
-            border: 1px solid rgba(255, 255, 255, 0.08);
-            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.7);
-        }
-    </style>
+    <link rel="stylesheet" href="{% static 'dashboard/dashboard.css' %}">
 </head>
+<body class="min-h-screen flex items-center justify-center p-4">
+    <button id="dash-theme-toggle" type="button" class="dash-btn dash-btn-icon fixed top-4 right-4" aria-label="Toggle theme">
+        <i class="fa-solid fa-sun text-sm"></i>
+    </button>
 
-<body class="flex items-center justify-center p-4 text-gray-200">
     <div class="w-full max-w-md">
-        <!-- Logo & Header -->
-        <div class="text-center mb-8">
-            <div class="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-gradient-to-tr from-red-600 to-red-400 text-white shadow-xl shadow-red-500/25 mb-4">
-                <i class="fa-solid fa-shield-halved text-2xl"></i>
+        <div class="text-center mb-7">
+            <div class="inline-flex items-center justify-center w-14 h-14 rounded-2xl text-white mb-4" style="background: var(--accent); box-shadow: 0 12px 28px -8px rgba(252, 60, 60, 0.55);">
+                <i class="fa-solid fa-terminal text-xl"></i>
             </div>
-            <h1 class="text-2xl font-bold font-display text-white tracking-wide">Admin Portal</h1>
-            <p class="text-xs text-gray-400 mt-1 font-mono">Restricted Management Environment</p>
+            <h1 class="font-display font-bold text-2xl text-ink tracking-tight">Portfolio Admin</h1>
+            <p class="font-mono text-xs text-ink-muted mt-1">Sign in with your staff account</p>
         </div>
 
-        <!-- Card -->
-        <div class="login-card rounded-2xl p-8">
-            <!-- Messages -->
+        <div class="dash-card p-7">
             {% if messages %}
-            <div class="mb-6 space-y-2">
+            <div class="mb-5 space-y-2">
                 {% for message in messages %}
-                <div class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-xs font-medium {% if message.tags == 'error' %}bg-red-500/10 text-red-400 border border-red-500/20{% else %}bg-sky-500/10 text-sky-400 border border-sky-500/20{% endif %}">
-                    <i class="fa-solid {% if message.tags == 'error' %}fa-circle-exclamation{% else %}fa-circle-info{% endif %}"></i>
+                <div class="flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl border text-xs font-medium {% if message.tags == 'error' %}tint-red{% elif message.tags == 'success' %}tint-emerald{% else %}tint-sky{% endif %}">
+                    <i class="fa-solid {% if message.tags == 'error' %}fa-circle-exclamation{% elif message.tags == 'success' %}fa-circle-check{% else %}fa-circle-info{% endif %}"></i>
                     <span>{{ message }}</span>
                 </div>
                 {% endfor %}
             </div>
             {% endif %}
 
-            <form method="post" action="{% url 'dashboard:login' %}" class="space-y-5">
+            <form method="post" action="{% url 'dashboard:login' %}" class="space-y-4">
                 {% csrf_token %}
                 {% if request.GET.next %}
                 <input type="hidden" name="next" value="{{ request.GET.next }}">
                 {% endif %}
 
                 <div>
-                    <label class="block text-xs font-medium text-gray-300 mb-1.5 font-mono">Username / Account</label>
+                    <label for="{{ form.username.id_for_label }}" class="block font-mono text-[11px] uppercase tracking-wider text-ink-muted mb-1.5">Username</label>
                     <div class="relative">
-                        <span class="absolute inset-y-0 left-0 flex items-center pl-3.5 pointer-events-none text-gray-400 text-sm">
-                            <i class="fa-solid fa-user"></i>
-                        </span>
-                        <input type="text" name="username" required autofocus placeholder="Admin"
-                            class="w-full pl-10 pr-4 py-2.5 bg-[#091116] border border-white/10 rounded-xl text-white text-sm placeholder-gray-400 focus:outline-none focus:border-red-500 focus:ring-1 focus:ring-red-500 transition-colors">
+                        <i class="fa-solid fa-user absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-faint text-xs pointer-events-none"></i>
+                        {{ form.username }}
                     </div>
                 </div>
 
                 <div>
-                    <label class="block text-xs font-medium text-gray-300 mb-1.5 font-mono">Password</label>
+                    <label for="{{ form.password.id_for_label }}" class="block font-mono text-[11px] uppercase tracking-wider text-ink-muted mb-1.5">Password</label>
                     <div class="relative">
-                        <span class="absolute inset-y-0 left-0 flex items-center pl-3.5 pointer-events-none text-gray-400 text-sm">
-                            <i class="fa-solid fa-lock"></i>
-                        </span>
-                        <input type="password" name="password" required placeholder="••••••••"
-                            class="w-full pl-10 pr-4 py-2.5 bg-[#091116] border border-white/10 rounded-xl text-white text-sm placeholder-gray-400 focus:outline-none focus:border-red-500 focus:ring-1 focus:ring-red-500 transition-colors">
+                        <i class="fa-solid fa-lock absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-faint text-xs pointer-events-none"></i>
+                        {{ form.password }}
                     </div>
                 </div>
 
                 <div class="pt-2">
-                    <button type="submit"
-                        class="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-red-600 to-red-500 hover:from-red-500 hover:to-red-400 text-white font-medium text-sm shadow-lg shadow-red-500/25 transition-all transform active:scale-[0.98] flex items-center justify-center gap-2">
+                    <button type="submit" class="dash-btn dash-btn-primary w-full py-2.5">
                         <i class="fa-solid fa-arrow-right-to-bracket text-xs"></i>
-                        <span>Authenticate to Dashboard</span>
+                        <span>Sign In</span>
                     </button>
                 </div>
             </form>
         </div>
 
-        <div class="mt-6 text-center">
-            <a href="{% url 'portfolio:home' %}" class="text-xs text-gray-400 hover:text-white transition-colors flex items-center justify-center gap-2">
+        <div class="mt-5 text-center">
+            <a href="{% url 'portfolio:home' %}" class="inline-flex items-center gap-2 text-xs text-ink-muted hover:text-ink transition-colors">
                 <i class="fa-solid fa-arrow-left text-[10px]"></i>
-                <span>Return to Portfolio Website</span>
+                <span>Back to website</span>
             </a>
         </div>
     </div>
+    <script src="{% static 'dashboard/dashboard.js' %}"></script>
 </body>
 </html>

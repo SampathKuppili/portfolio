@@ -1,0 +1,149 @@
+{% extends "dashboard/base.html" %}
+
+{% block title %}Analytics{% endblock %}
+{% block header_title %}<span class="text-ink-faint font-normal">Workspace /</span> Analytics{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+
+    <!-- Summary Metrics -->
+    <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+        <div class="dash-card p-4">
+            <div class="font-mono text-[11px] uppercase text-ink-faint">Total Blog Views</div>
+            <div class="font-display text-2xl font-bold text-ink mt-1.5">{{ total_views }}</div>
+            <div class="font-mono text-[11px] text-ink-muted mt-1">{{ published_posts }} live &bull; {{ draft_posts }} draft</div>
+        </div>
+        <div class="dash-card p-4">
+            <div class="font-mono text-[11px] uppercase text-ink-faint">Portfolio Assets</div>
+            <div class="font-display text-2xl font-bold text-ink mt-1.5">{{ total_projects }}</div>
+            <div class="font-mono text-[11px] text-ink-muted mt-1">{{ total_skills }} skills &bull; {{ total_certs }} certs</div>
+        </div>
+        <div class="dash-card p-4">
+            <div class="font-mono text-[11px] uppercase text-ink-faint">Career Timeline</div>
+            <div class="font-display text-2xl font-bold text-ink mt-1.5">{{ total_experience }}</div>
+            <div class="font-mono text-[11px] text-ink-muted mt-1">roles &bull; {{ total_education }} education</div>
+        </div>
+        <div class="dash-card p-4">
+            <div class="font-mono text-[11px] uppercase text-ink-faint">Contact Inquiries</div>
+            <div class="font-display text-2xl font-bold text-ink mt-1.5">{{ total_inquiries }}</div>
+            <div class="font-mono text-[11px] text-ink-muted mt-1">{{ read_inquiries }} read &bull; {{ unread_inquiries }} unread</div>
+        </div>
+    </div>
+
+    <!-- Charts Grid -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        <div class="dash-card p-5">
+            <h3 class="font-display font-semibold text-sm text-ink mb-1">Top Blog Posts by Views</h3>
+            <p class="text-[11px] text-ink-faint mb-4">Most-read published articles</p>
+            <div class="h-52 sm:h-64 relative"><canvas id="anPostsChart"></canvas></div>
+        </div>
+
+        <div class="dash-card p-5">
+            <h3 class="font-display font-semibold text-sm text-ink mb-1">Avg Skill Proficiency by Category</h3>
+            <p class="text-[11px] text-ink-faint mb-4">Mean self-reported score (1–100%)</p>
+            <div class="h-52 sm:h-64 relative"><canvas id="anSkillsChart"></canvas></div>
+        </div>
+
+        <div class="dash-card p-5">
+            <h3 class="font-display font-semibold text-sm text-ink mb-1">Project Type Breakdown</h3>
+            <p class="text-[11px] text-ink-faint mb-4">Distribution across project categories</p>
+            <div class="h-52 sm:h-64 relative"><canvas id="anProjectsChart"></canvas></div>
+        </div>
+
+        <div class="dash-card p-5">
+            <h3 class="font-display font-semibold text-sm text-ink mb-1">Recent Inquiry Volume</h3>
+            <p class="text-[11px] text-ink-faint mb-4">Contact submissions grouped by date</p>
+            <div class="h-52 sm:h-64 relative"><canvas id="anInquiriesChart"></canvas></div>
+        </div>
+    </div>
+
+    <!-- System Info -->
+    <div class="dash-card overflow-hidden">
+        <div class="px-5 py-3.5 border-b dash-divider">
+            <h3 class="font-display font-semibold text-sm text-ink">System &amp; Environment</h3>
+        </div>
+        <div class="grid grid-cols-2 md:grid-cols-4 divide-x divide-y dash-divider">
+            {% for label, value in system_info %}
+            <div class="p-3.5 sm:p-4 min-w-0">
+                <div class="font-mono text-[10px] uppercase tracking-wider text-ink-faint truncate">{{ label }}</div>
+                <div class="font-mono text-xs sm:text-sm font-semibold text-ink mt-1 truncate">{{ value }}</div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+    const postTitles = {{ post_titles|safe }};
+    const postViews = {{ post_views|safe }};
+    const catLabels = {{ cat_labels|safe }};
+    const catAvg = {{ cat_avg_prof|safe }};
+    const pLabels = {{ project_chart_labels|safe }};
+    const pValues = {{ project_chart_values|safe }};
+    const inqDates = {{ inquiry_dates|safe }};
+    const inqCounts = {{ inquiry_counts|safe }};
+
+    let charts = [];
+
+    function cssVar(name) {
+        return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+    }
+
+    function render() {
+        charts.forEach((c) => c.destroy());
+        charts = [];
+
+        const grid = cssVar('--chart-grid');
+        const tick = cssVar('--chart-text');
+        const border = cssVar('--chart-surface');
+
+        const baseScales = {
+            x: { grid: { display: false }, ticks: { color: tick, font: { size: 11 } } },
+            y: { beginAtZero: true, grid: { color: grid }, ticks: { color: tick, font: { family: 'JetBrains Mono', size: 11 } } },
+        };
+
+        charts.push(new Chart(document.getElementById('anPostsChart'), {
+            type: 'bar',
+            data: {
+                labels: postTitles.length ? postTitles : ['No posts'],
+                datasets: [{ data: postViews.length ? postViews : [0], backgroundColor: 'rgba(252,60,60,0.8)', borderRadius: 6, maxBarThickness: 36 }],
+            },
+            options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { beginAtZero: true, grid: { color: grid }, ticks: { color: tick, precision: 0 } }, y: { grid: { display: false }, ticks: { color: tick, font: { size: 11 } } } } },
+        }));
+
+        charts.push(new Chart(document.getElementById('anSkillsChart'), {
+            type: 'bar',
+            data: {
+                labels: catLabels.length ? catLabels : ['No categories'],
+                datasets: [{ data: catAvg.length ? catAvg : [0], backgroundColor: 'rgba(16,185,129,0.78)', borderRadius: 6, maxBarThickness: 38 }],
+            },
+            options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: baseScales.x, y: { ...baseScales.y, max: 100 } } },
+        }));
+
+        charts.push(new Chart(document.getElementById('anProjectsChart'), {
+            type: 'doughnut',
+            data: {
+                labels: pLabels.length ? pLabels : ['No projects'],
+                datasets: [{ data: pValues.length ? pValues : [1], backgroundColor: pValues.length ? ['#3b82f6', '#10b981', '#f59e0b', '#fc3c3c'] : [grid], borderColor: border, borderWidth: 3 }],
+            },
+            options: { responsive: true, maintainAspectRatio: false, cutout: '64%', plugins: { legend: { position: 'bottom', labels: { color: tick, font: { family: 'JetBrains Mono', size: 11 } } } } },
+        }));
+
+        charts.push(new Chart(document.getElementById('anInquiriesChart'), {
+            type: 'line',
+            data: {
+                labels: inqDates.length ? inqDates : ['No data'],
+                datasets: [{ data: inqCounts.length ? inqCounts : [0], borderColor: '#0ea5e9', backgroundColor: 'rgba(14,165,233,0.16)', fill: true, tension: 0.35, pointRadius: 3 }],
+            },
+            options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: baseScales },
+        }));
+    }
+
+    render();
+    window.addEventListener('dashboard:themechange', render);
+})();
+</script>
+{% endblock %}

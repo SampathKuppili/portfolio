@@ -77,13 +77,13 @@
                     <div class="card" style="border: 1px solid var(--border-color);">
                         <div class="card-body">
                             <div class="flex items-center gap-3 mb-3">
-                                <div class="w-10 h-10 rounded-lg flex items-center justify-center" style="background: rgba(252,60,60,0.1); color: var(--color-primary);">
+                                <div class="w-10 h-10 shrink-0 rounded-lg flex items-center justify-center" style="background: rgba(252,60,60,0.1); color: var(--color-primary);">
                                     <i class="fa-solid fa-envelope"></i>
                                 </div>
-                                <div>
+                                <div class="min-w-0">
                                     <h3 class="font-semibold text-sm" style="color: var(--text-primary);">Email</h3>
                                     {% if profile %}
-                                    <p class="text-sm" style="color: var(--text-secondary);">{{ profile.email }}</p>
+                                    <p class="text-sm break-all" style="color: var(--text-secondary);">{{ profile.email }}</p>
                                     {% else %}
                                     <p class="text-sm" style="color: var(--text-muted);">—</p>
                                     {% endif %}
@@ -96,12 +96,12 @@
                     <div class="card" style="border: 1px solid var(--border-color);">
                         <div class="card-body">
                             <div class="flex items-center gap-3">
-                                <div class="w-10 h-10 rounded-lg flex items-center justify-center" style="background: rgba(252,60,60,0.1); color: var(--color-primary);">
+                                <div class="w-10 h-10 shrink-0 rounded-lg flex items-center justify-center" style="background: rgba(252,60,60,0.1); color: var(--color-primary);">
                                     <i class="fa-solid fa-phone"></i>
                                 </div>
-                                <div>
+                                <div class="min-w-0">
                                     <h3 class="font-semibold text-sm" style="color: var(--text-primary);">Phone</h3>
-                                    <p class="text-sm" style="color: var(--text-secondary);">{{ profile.phone }}</p>
+                                    <p class="text-sm break-words" style="color: var(--text-secondary);">{{ profile.phone }}</p>
                                 </div>
                             </div>
                         </div>
@@ -112,12 +112,12 @@
                     <div class="card" style="border: 1px solid var(--border-color);">
                         <div class="card-body">
                             <div class="flex items-center gap-3">
-                                <div class="w-10 h-10 rounded-lg flex items-center justify-center" style="background: rgba(252,60,60,0.1); color: var(--color-primary);">
+                                <div class="w-10 h-10 shrink-0 rounded-lg flex items-center justify-center" style="background: rgba(252,60,60,0.1); color: var(--color-primary);">
                                     <i class="fa-solid fa-location-dot"></i>
                                 </div>
-                                <div>
+                                <div class="min-w-0">
                                     <h3 class="font-semibold text-sm" style="color: var(--text-primary);">Location</h3>
-                                    <p class="text-sm" style="color: var(--text-secondary);">{{ profile.location }}</p>
+                                    <p class="text-sm break-words" style="color: var(--text-secondary);">{{ profile.location }}</p>
                                 </div>
                             </div>
                         </div>

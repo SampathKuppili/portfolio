@@ -27,7 +27,7 @@
                                     <h2 class="font-semibold text-lg" style="color: var(--text-primary);">{{ exp.job_title }}</h2>
                                     <p class="font-medium" style="color: var(--color-primary);">{{ exp.company_name }}</p>
                                 </div>
-                                <div class="text-right">
+                                <div class="text-left sm:text-right">
                                     <span class="text-xs px-2 py-1 rounded-full" style="background: rgba(252,60,60,0.1); color: var(--color-primary); font-family: 'JetBrains Mono', monospace;">
                                         {{ exp.start_date|date:"M Y" }} — {% if exp.is_current %}Present{% else %}{{ exp.end_date|date:"M Y" }}{% endif %}
                                     </span>

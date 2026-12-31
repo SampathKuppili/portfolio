@@ -9,7 +9,7 @@
 
     <div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
         {# Breadcrumb #}
-        <nav class="mb-6 text-sm fade-in" style="color: var(--text-muted);">
+        <nav class="mb-6 text-sm fade-in flex flex-wrap items-center gap-y-1" style="color: var(--text-muted);">
             <a href="{% url 'portfolio:project_list' %}" class="hover-primary">Projects</a>
             <i class="fa-solid fa-chevron-right text-xs mx-2"></i>
             <span style="color: var(--text-primary);">{{ project.title }}</span>
@@ -28,7 +28,7 @@
             </div>
 
             {# Links #}
-            <div class="flex gap-3 mb-8">
+            <div class="flex flex-wrap gap-3 mb-8">
                 {% if project.github_url %}
                 <a href="{{ project.github_url }}" target="_blank" rel="noopener noreferrer" class="btn btn-outline">
                     <i class="fa-brands fa-github"></i> View Source

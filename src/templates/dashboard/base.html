@@ -4,321 +4,252 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{% block title %}Overview{% endblock %} | Admin Portal</title>
+    <title>{% block title %}Overview{% endblock %} | Portfolio Admin</title>
 
-    <!-- Google Fonts -->
+    <!-- Prevent theme flash before paint -->
+    <script>
+        (function () {
+            try {
+                var saved = localStorage.getItem('dashboard-theme');
+                if (saved === 'light' || saved === 'dark') {
+                    document.documentElement.dataset.theme = saved;
+                }
+            } catch (e) {}
+        })();
+    </script>
+
+    <!-- Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 
-    <!-- Font Awesome & Devicon -->
+    <!-- Icons -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/devicons/devicon@v2.16.0/devicon.min.css">
 
-    <!-- Tailwind CSS CDN -->
+    <!-- Tailwind Utilities -->
     <script src="https://cdn.tailwindcss.com"></script>
     <script>
         tailwind.config = {
-            darkMode: ['selector', '[data-theme="dark"]'],
             theme: {
                 extend: {
                     fontFamily: {
-                        sans: ['Inter', 'system-ui', 'sans-serif'],
-                        display: ['Space Grotesk', 'Inter', 'sans-serif'],
+                        sans: ['Plus Jakarta Sans', 'system-ui', 'sans-serif'],
+                        display: ['Space Grotesk', 'system-ui', 'sans-serif'],
                         mono: ['JetBrains Mono', 'monospace'],
-                    },
-                    colors: {
-                        dark: {
-                            950: '#060a0d',
-                            900: '#0a1014',
-                            850: '#0f171d',
-                            800: '#142027',
-                            700: '#1c2d37',
-                        },
-                        signal: { DEFAULT: '#FC3C3C', dark: '#D9281F' },
-                        teal: '#092328',
                     },
                 },
             },
-        }
+        };
     </script>
 
-    <!-- Chart.js CDN -->
+    <!-- Chart.js -->
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 
-    <style>
-        :root {
-            --color-bg-base: #070d10;
-            --color-surface-1: #0c151a;
-            --color-surface-2: #111d24;
-            --color-border: rgba(255, 255, 255, 0.08);
-            --color-signal: #FC3C3C;
-        }
-
-        body {
-            background-color: var(--color-bg-base);
-            color: #e2e8f0;
-            font-family: 'Inter', sans-serif;
-            overflow-x: hidden;
-        }
-
-        /* Glassmorphism Card Style */
-        .admin-card {
-            background: rgba(15, 23, 29, 0.75);
-            backdrop-filter: blur(12px);
-            -webkit-backdrop-filter: blur(12px);
-            border: 1px solid var(--color-border);
-            border-radius: 1rem;
-            transition: all 0.2s ease;
-        }
-
-        .admin-card:hover {
-            border-color: rgba(252, 60, 60, 0.2);
-        }
-
-        /* Custom Scrollbar */
-        ::-webkit-scrollbar {
-            width: 6px;
-            height: 6px;
-        }
-        ::-webkit-scrollbar-track {
-            background: #080f13;
-        }
-        ::-webkit-scrollbar-thumb {
-            background: #1c2e38;
-            border-radius: 3px;
-        }
-        ::-webkit-scrollbar-thumb:hover {
-            background: #FC3C3C;
-        }
-
-        /* Sidebar Navigation Active styling */
-        .nav-item {
-            display: flex;
-            align-items: center;
-            gap: 0.75rem;
-            padding: 0.65rem 1rem;
-            border-radius: 0.75rem;
-            color: #94a3b8;
-            font-size: 0.875rem;
-            font-weight: 500;
-            transition: all 0.2s ease;
-        }
-
-        .nav-item:hover {
-            color: #ffffff;
-            background: rgba(255, 255, 255, 0.04);
-        }
-
-        .nav-item.active {
-            color: #ffffff;
-            background: rgba(252, 60, 60, 0.12);
-            border: 1px solid rgba(252, 60, 60, 0.25);
-            font-weight: 600;
-        }
-
-        .nav-item.active i {
-            color: #FC3C3C;
-        }
-    </style>
+    <!-- Custom Admin Styles -->
+    <link rel="stylesheet" href="{% static 'dashboard/dashboard.css' %}">
     {% block extra_head %}{% endblock %}
 </head>
-
-<body class="min-h-screen flex flex-col bg-[#070d10] text-gray-200 antialiased selection:bg-red-500 selection:text-white">
-
+<body>
     <!-- Mobile Drawer Backdrop -->
-    <div id="sidebar-backdrop" class="fixed inset-0 bg-black/60 backdrop-blur-sm z-40 hidden md:hidden transition-opacity"></div>
+    <div id="dash-backdrop" class="fixed inset-0 z-40 hidden lg:hidden" style="background: rgba(3, 7, 10, 0.62); backdrop-filter: blur(4px);"></div>
 
-    <div class="flex flex-1 min-h-screen">
+    <!-- Left Sidebar -->
+    <aside id="dash-sidebar" class="dash-sidebar" aria-label="Admin navigation">
+        <!-- Brand -->
+        <div class="dash-sidebar-header h-16 shrink-0 flex items-center justify-between px-4 border-b dash-divider">
+            <a href="{% url 'dashboard:overview' %}" class="flex items-center gap-2.5 min-w-0">
+                <div class="w-9 h-9 shrink-0 rounded-xl flex items-center justify-center text-white font-bold text-sm" style="background: var(--accent); box-shadow: 0 8px 20px -8px rgba(252,60,60,0.65);">
+                    <i class="fa-solid fa-terminal"></i>
+                </div>
+                <div class="hide-on-collapse min-w-0 leading-tight">
+                    <span class="block font-display font-bold text-ink text-sm truncate">Portfolio Admin</span>
+                    <span class="block font-mono text-[10px] text-accent uppercase tracking-wider">CMS Console</span>
+                </div>
+            </a>
+            <button id="dash-close-sidebar" type="button" class="dash-btn dash-btn-icon lg:hidden" aria-label="Close navigation">
+                <i class="fa-solid fa-xmark text-sm"></i>
+            </button>
+        </div>
 
-        <!-- Sidebar (Desktop & Mobile Drawer) -->
-        <aside id="admin-sidebar" class="fixed inset-y-0 left-0 z-50 w-64 bg-[#0a1116] border-r border-white/5 flex flex-col transition-transform duration-300 transform -translate-x-full md:translate-x-0 md:z-40">
-            <!-- Sidebar Header -->
-            <div class="h-16 flex items-center justify-between px-6 border-b border-white/5">
-                <a href="{% url 'dashboard:overview' %}" class="flex items-center gap-3 group">
-                    <div class="w-8 h-8 rounded-lg bg-gradient-to-tr from-red-600 to-red-400 flex items-center justify-center text-white font-bold text-sm shadow-lg shadow-red-500/20 group-hover:scale-105 transition-transform">
-                        <i class="fa-solid fa-gauge-high"></i>
+        <!-- Module Filter -->
+        <div class="hide-on-collapse px-3 pt-3 pb-2 shrink-0">
+            <div class="relative">
+                <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-[11px] text-ink-faint pointer-events-none"></i>
+                <input id="dash-sidebar-filter" type="search" placeholder="Filter modules..." class="dash-input pl-8 py-1.5 text-xs" aria-label="Filter sidebar modules">
+            </div>
+        </div>
+
+        <!-- Grouped Module Navigation -->
+        <div class="flex-1 overflow-y-auto px-3 py-3 space-y-5">
+            <!-- Core -->
+            <div data-nav-group>
+                <div class="dash-nav-group-label hide-on-collapse">Workspace</div>
+                <nav class="space-y-0.5">
+                    <a href="{% url 'dashboard:overview' %}" data-nav-label="overview dashboard home" class="dash-nav-item {% if active_nav == 'overview' %}active{% endif %}" title="Overview">
+                        <span class="flex items-center gap-2.5 min-w-0">
+                            <i class="fa-solid fa-chart-pie nav-icon w-4 text-center text-xs"></i>
+                            <span class="hide-on-collapse truncate">Overview</span>
+                        </span>
+                    </a>
+                    <a href="{% url 'dashboard:analytics' %}" data-nav-label="analytics metrics charts system" class="dash-nav-item {% if active_nav == 'analytics' %}active{% endif %}" title="Analytics">
+                        <span class="flex items-center gap-2.5 min-w-0">
+                            <i class="fa-solid fa-chart-line nav-icon w-4 text-center text-xs"></i>
+                            <span class="hide-on-collapse truncate">Analytics</span>
+                        </span>
+                    </a>
+                </nav>
+            </div>
+
+            <!-- All 17 Standalone Modules -->
+            {% for group in dashboard_nav_groups %}
+            <div data-nav-group>
+                <div class="dash-nav-group-label hide-on-collapse">{{ group.name }}</div>
+                <nav class="space-y-0.5">
+                    {% for item in group.items %}
+                    <a href="{{ item.list_url }}" data-nav-label="{{ item.name }} {{ group.name }} {{ item.slug }}" class="dash-nav-item {% if active_nav == item.slug %}active{% endif %}" title="{{ item.name }}">
+                        <span class="flex items-center gap-2.5 min-w-0">
+                            <i class="{{ item.icon }} nav-icon w-4 text-center text-xs"></i>
+                            <span class="hide-on-collapse truncate">{{ item.name }}</span>
+                        </span>
+                        {% if item.badge_is_alert and item.alert_count > 0 %}
+                        <span class="dash-nav-count alert hide-on-collapse">{{ item.alert_count }}</span>
+                        {% elif item.count is not None %}
+                        <span class="dash-nav-count hide-on-collapse">{{ item.count }}</span>
+                        {% endif %}
+                    </a>
+                    {% endfor %}
+                </nav>
+            </div>
+            {% endfor %}
+        </div>
+
+        <!-- Sidebar Footer -->
+        <div class="p-3 border-t dash-divider shrink-0 space-y-1.5">
+            <a href="{% url 'portfolio:home' %}" target="_blank" rel="noopener" class="dash-nav-item justify-center border dash-divider" title="View live website">
+                <i class="fa-solid fa-arrow-up-right-from-square text-[11px]"></i>
+                <span class="hide-on-collapse text-xs">Open Website</span>
+            </a>
+            <form method="post" action="{% url 'dashboard:logout' %}">
+                {% csrf_token %}
+                <button type="submit" class="dash-nav-item w-full justify-center" style="color: var(--accent-text); background: var(--accent-soft); border-color: var(--accent-border);" title="Sign out">
+                    <i class="fa-solid fa-right-from-bracket text-[11px]"></i>
+                    <span class="hide-on-collapse text-xs font-semibold">Sign Out</span>
+                </button>
+            </form>
+        </div>
+    </aside>
+
+    <!-- Main Column -->
+    <div class="dash-main">
+        <!-- Sticky Topbar -->
+        <header class="dash-topbar flex items-center justify-between gap-3 px-4 lg:px-7">
+            <div class="flex items-center gap-2.5 min-w-0">
+                <button id="dash-open-sidebar" type="button" class="dash-btn dash-btn-icon lg:hidden" aria-label="Open navigation">
+                    <i class="fa-solid fa-bars text-sm"></i>
+                </button>
+                <button id="dash-collapse-sidebar" type="button" class="dash-btn dash-btn-icon hidden lg:inline-flex" aria-label="Collapse sidebar" title="Collapse sidebar">
+                    <i class="fa-solid fa-table-columns text-xs"></i>
+                </button>
+                <div class="min-w-0 truncate">
+                    <h1 class="font-display font-semibold text-base lg:text-lg text-ink truncate">
+                        {% block header_title %}Overview{% endblock %}
+                    </h1>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-2 shrink-0">
+                {% block topbar_actions %}{% endblock %}
+
+                <!-- Command Palette Trigger -->
+                <button id="dash-cmd-trigger" type="button" class="dash-btn dash-btn-sm inline-flex text-ink-muted" title="Quick jump (Ctrl+K)" aria-label="Quick jump to module">
+                    <i class="fa-solid fa-magnifying-glass text-[11px]"></i>
+                    <span class="hidden sm:inline">Jump</span>
+                    <kbd class="hidden md:inline font-mono text-[10px] px-1.5 py-0.5 rounded dash-surface-subtle text-ink-faint">Ctrl K</kbd>
+                </button>
+
+                <!-- Theme Toggle -->
+                <button id="dash-theme-toggle" type="button" class="dash-btn dash-btn-icon" aria-label="Toggle light and dark theme" title="Toggle theme">
+                    <i class="fa-solid fa-sun text-sm"></i>
+                </button>
+
+                <!-- User Chip -->
+                <a href="{% url 'dashboard:module_edit' 'users' request.user.pk %}" class="flex items-center gap-2.5 pl-2.5 ml-1 border-l dash-divider" title="Edit your account">
+                    <div class="w-8 h-8 rounded-lg flex items-center justify-center font-display font-bold text-xs text-white" style="background: linear-gradient(135deg, #0e242c, #244552);">
+                        {{ request.user.username|slice:":1"|upper }}
                     </div>
-                    <div>
-                        <span class="font-display font-bold text-white text-base tracking-wide">CMS Admin</span>
-                        <span class="block text-[10px] text-red-400 font-mono font-semibold uppercase tracking-wider">Control Panel</span>
+                    <div class="hidden md:block leading-tight">
+                        <span class="block text-xs font-semibold text-ink">{{ request.user.get_full_name|default:request.user.username }}</span>
+                        <span class="block font-mono text-[10px] text-accent">
+                            {% if request.user.is_superuser %}Superuser{% elif request.user.is_staff %}Staff{% else %}User{% endif %}
+                        </span>
                     </div>
                 </a>
-                <button id="close-sidebar-btn" class="md:hidden text-gray-400 hover:text-white p-1" aria-label="Close menu">
-                    <i class="fa-solid fa-xmark text-lg"></i>
+            </div>
+        </header>
+
+        <!-- Flash Messages -->
+        {% if messages %}
+        <div class="px-4 lg:px-7 pt-4 max-w-[1440px] w-full mx-auto space-y-2">
+            {% for message in messages %}
+            <div class="flex items-center justify-between gap-3 px-4 py-3 rounded-xl border text-xs sm:text-sm {% if message.tags == 'success' %}tint-emerald{% elif message.tags == 'error' %}tint-red{% elif message.tags == 'warning' %}tint-amber{% else %}tint-sky{% endif %}" role="status">
+                <div class="flex items-center gap-2.5 min-w-0">
+                    <i class="fa-solid {% if message.tags == 'success' %}fa-circle-check{% elif message.tags == 'error' %}fa-circle-exclamation{% elif message.tags == 'warning' %}fa-triangle-exclamation{% else %}fa-circle-info{% endif %}"></i>
+                    <span>{{ message }}</span>
+                </div>
+                <button type="button" onclick="this.parentElement.remove()" class="opacity-70 hover:opacity-100 p-1" aria-label="Dismiss notification">
+                    <i class="fa-solid fa-xmark text-xs"></i>
                 </button>
             </div>
-
-            <!-- Navigation Links -->
-            <div class="flex-1 overflow-y-auto px-4 py-5 space-y-6">
-                <!-- Main Section -->
-                <div>
-                    <div class="text-[11px] font-mono uppercase tracking-wider text-gray-400 font-bold px-3 mb-2">Main</div>
-                    <nav class="space-y-1">
-                        <a href="{% url 'dashboard:overview' %}" class="nav-item {% if active_nav == 'overview' %}active{% endif %}">
-                            <i class="fa-solid fa-chart-pie w-4 text-center"></i>
-                            <span>Overview</span>
-                        </a>
-                        <a href="{% url 'dashboard:analytics' %}" class="nav-item {% if active_nav == 'analytics' %}active{% endif %}">
-                            <i class="fa-solid fa-chart-line w-4 text-center"></i>
-                            <span>Analytics</span>
-                        </a>
-                    </nav>
-                </div>
-
-                <!-- Management Section -->
-                <div>
-                    <div class="text-[11px] font-mono uppercase tracking-wider text-gray-400 font-bold px-3 mb-2">Administration</div>
-                    <nav class="space-y-1">
-                        <a href="{% url 'dashboard:user_list' %}" class="nav-item {% if active_nav == 'users' %}active{% endif %}">
-                            <i class="fa-solid fa-users w-4 text-center"></i>
-                            <span>User Management</span>
-                        </a>
-                        <a href="{% url 'dashboard:contact_list' %}" class="nav-item {% if active_nav == 'contacts' %}active{% endif %} flex justify-between items-center">
-                            <div class="flex items-center gap-3">
-                                <i class="fa-solid fa-envelope w-4 text-center"></i>
-                                <span>Contact Inquiries</span>
-                            </div>
-                            {% if unread_contacts_count %}
-                            <span class="px-2 py-0.5 text-[10px] font-bold bg-red-500/20 text-red-400 border border-red-500/30 rounded-full font-mono">{{ unread_contacts_count }}</span>
-                            {% endif %}
-                        </a>
-                    </nav>
-                </div>
-
-                <!-- Content Management Section -->
-                <div>
-                    <div class="text-[11px] font-mono uppercase tracking-wider text-gray-400 font-bold px-3 mb-2">Content Manager</div>
-                    <nav class="space-y-1">
-                        <a href="{% url 'dashboard:content_hub' %}" class="nav-item {% if active_nav == 'content' %}active{% endif %}">
-                            <i class="fa-solid fa-layer-group w-4 text-center"></i>
-                            <span>Content Hub</span>
-                        </a>
-                        <a href="{% url 'dashboard:project_list' %}" class="nav-item {% if active_nav == 'content_projects' %}active{% endif %}">
-                            <i class="fa-solid fa-folder-open w-4 text-center"></i>
-                            <span>Projects</span>
-                        </a>
-                        <a href="{% url 'dashboard:blog_list' %}" class="nav-item {% if active_nav == 'content_blog' %}active{% endif %}">
-                            <i class="fa-solid fa-newspaper w-4 text-center"></i>
-                            <span>Blog Articles</span>
-                        </a>
-                        <a href="{% url 'dashboard:skill_list' %}" class="nav-item {% if active_nav == 'content_skills' %}active{% endif %}">
-                            <i class="fa-solid fa-code w-4 text-center"></i>
-                            <span>Technical Skills</span>
-                        </a>
-                        <a href="{% url 'dashboard:cert_list' %}" class="nav-item {% if active_nav == 'content_certs' %}active{% endif %}">
-                            <i class="fa-solid fa-certificate w-4 text-center"></i>
-                            <span>Certifications</span>
-                        </a>
-                        <a href="{% url 'dashboard:experience_list' %}" class="nav-item {% if active_nav == 'content_experience' %}active{% endif %}">
-                            <i class="fa-solid fa-briefcase w-4 text-center"></i>
-                            <span>Experience & Education</span>
-                        </a>
-                    </nav>
-                </div>
-            </div>
-
-            <!-- Sidebar Footer -->
-            <div class="p-4 border-t border-white/5 space-y-2">
-                <a href="{% url 'portfolio:home' %}" target="_blank" class="flex items-center justify-center gap-2 w-full py-2 px-3 rounded-lg text-xs font-medium text-gray-400 hover:text-white bg-white/5 hover:bg-white/10 transition-colors border border-white/5">
-                    <i class="fa-solid fa-arrow-up-right-from-square text-[10px]"></i>
-                    <span>Live Website</span>
-                </a>
-                <a href="{% url 'dashboard:logout' %}" class="flex items-center justify-center gap-2 w-full py-2 px-3 rounded-lg text-xs font-medium text-red-400 hover:text-red-300 bg-red-500/10 hover:bg-red-500/15 transition-colors border border-red-500/20">
-                    <i class="fa-solid fa-right-from-bracket text-[10px]"></i>
-                    <span>Sign Out</span>
-                </a>
-            </div>
-        </aside>
-
-        <!-- Main Wrapper -->
-        <div class="flex-1 flex flex-col min-w-0 md:pl-64">
-
-            <!-- Top Header Bar -->
-            <header class="h-16 bg-[#091014]/90 backdrop-blur-md border-b border-white/5 sticky top-0 z-30 flex items-center justify-between px-4 md:px-8">
-                <div class="flex items-center gap-3">
-                    <button id="open-sidebar-btn" class="md:hidden text-gray-400 hover:text-white p-2 rounded-lg bg-white/5 border border-white/5 focus:outline-none" aria-label="Open menu">
-                        <i class="fa-solid fa-bars text-base"></i>
-                    </button>
-                    <div>
-                        <h1 class="font-display font-semibold text-white text-base md:text-lg flex items-center gap-2">
-                            {% block header_title %}Dashboard{% endblock %}
-                        </h1>
-                    </div>
-                </div>
-
-                <!-- Right Header Actions -->
-                <div class="flex items-center gap-4">
-                    <!-- Quick Add Dropdown / Action -->
-                    {% block topbar_actions %}{% endblock %}
-
-                    <!-- User Pill -->
-                    <div class="flex items-center gap-3 pl-3 border-l border-white/10">
-                        <div class="w-8 h-8 rounded-full bg-gradient-to-tr from-slate-700 to-slate-500 border border-white/20 flex items-center justify-center text-xs font-bold text-white shadow">
-                            {{ request.user.username|slice:":1"|upper }}
-                        </div>
-                        <div class="hidden sm:block text-left leading-tight">
-                            <span class="block text-xs font-semibold text-white">{{ request.user.get_full_name|default:request.user.username }}</span>
-                            <span class="inline-block text-[10px] text-red-400 font-mono">
-                                {% if request.user.is_superuser %}Superuser{% elif request.user.is_staff %}Staff Admin{% else %}Member{% endif %}
-                            </span>
-                        </div>
-                    </div>
-                </div>
-            </header>
-
-            <!-- Alerts / Messages Container -->
-            {% if messages %}
-            <div class="px-4 md:px-8 pt-4 space-y-2">
-                {% for message in messages %}
-                <div class="flex items-center justify-between px-4 py-3 rounded-xl border text-sm transition-all duration-200 shadow-lg {% if message.tags == 'success' %}bg-emerald-950/40 border-emerald-500/30 text-emerald-300{% elif message.tags == 'error' %}bg-red-950/40 border-red-500/30 text-red-300{% else %}bg-sky-950/40 border-sky-500/30 text-sky-300{% endif %}" role="alert">
-                    <div class="flex items-center gap-3">
-                        <i class="fa-solid {% if message.tags == 'success' %}fa-circle-check text-emerald-400{% elif message.tags == 'error' %}fa-circle-exclamation text-red-400{% else %}fa-circle-info text-sky-400{% endif %}"></i>
-                        <span>{{ message }}</span>
-                    </div>
-                    <button onclick="this.parentElement.remove()" class="text-gray-400 hover:text-white ml-3">
-                        <i class="fa-solid fa-xmark text-xs"></i>
-                    </button>
-                </div>
-                {% endfor %}
-            </div>
-            {% endif %}
-
-            <!-- Page Content Body -->
-            <main class="flex-1 p-4 md:p-8 max-w-7xl w-full mx-auto">
-                {% block content %}{% endblock %}
-            </main>
-
-            <!-- Footer -->
-            <footer class="px-4 md:px-8 py-4 border-t border-white/5 text-xs text-gray-500 flex flex-col sm:flex-row items-center justify-between gap-2">
-                <div>&copy; {% now "Y" %} Custom Portfolio Admin Dashboard &bull; Built with Django &amp; Tailwind</div>
-                <div class="font-mono text-[11px] text-gray-400">Environment: <span class="text-emerald-400 font-semibold">Active</span></div>
-            </footer>
+            {% endfor %}
         </div>
+        {% endif %}
+
+        <!-- Page Body -->
+        <main class="flex-1 px-4 lg:px-7 py-6 max-w-[1440px] w-full mx-auto">
+            {% block content %}{% endblock %}
+        </main>
+
+        <footer class="px-4 lg:px-7 py-4 border-t dash-divider text-[11px] text-ink-faint flex flex-col sm:flex-row items-center justify-between gap-2">
+            <span>&copy; {% now "Y" %} Portfolio Admin Console</span>
+            <span class="font-mono">{{ dashboard_quick_modules|length }} modules &bull; Django 6</span>
+        </footer>
     </div>
 
-    <!-- Scripts for mobile toggle -->
-    <script>
-        const sidebar = document.getElementById('admin-sidebar');
-        const backdrop = document.getElementById('sidebar-backdrop');
-        const openBtn = document.getElementById('open-sidebar-btn');
-        const closeBtn = document.getElementById('close-sidebar-btn');
+    <!-- Command Palette Modal (<dialog>) -->
+    <dialog id="dash-cmd-dialog" class="dash-dialog" aria-label="Quick module jump">
+        <div class="p-3 border-b dash-divider flex items-center gap-2.5">
+            <i class="fa-solid fa-magnifying-glass text-ink-faint text-sm pl-1"></i>
+            <input id="dash-cmd-input" type="search" placeholder="Search modules or actions..." class="flex-1 bg-transparent border-0 outline-none text-sm text-ink placeholder:text-slate-500">
+            <button id="dash-cmd-close" type="button" class="dash-btn dash-btn-sm text-ink-faint">Esc</button>
+        </div>
+        <div class="p-2 max-h-[60vh] overflow-y-auto space-y-0.5">
+            <a href="{% url 'dashboard:overview' %}" data-cmd-item data-cmd-search="overview dashboard home" class="dash-nav-item">
+                <span class="flex items-center gap-2.5"><i class="fa-solid fa-chart-pie w-4 text-center text-xs"></i>Overview Dashboard</span>
+                <span class="font-mono text-[10px] text-ink-faint">Workspace</span>
+            </a>
+            <a href="{% url 'dashboard:analytics' %}" data-cmd-item data-cmd-search="analytics charts system" class="dash-nav-item">
+                <span class="flex items-center gap-2.5"><i class="fa-solid fa-chart-line w-4 text-center text-xs"></i>Analytics</span>
+                <span class="font-mono text-[10px] text-ink-faint">Workspace</span>
+            </a>
+            {% for m in dashboard_quick_modules %}
+            <div data-cmd-item data-cmd-search="{{ m.name }} {{ m.singular }} {{ m.group }}" class="flex items-center justify-between gap-2 rounded-lg hover:bg-white/5 pr-1">
+                <a href="{{ m.list_url }}" class="dash-nav-item flex-1">
+                    <span class="flex items-center gap-2.5">
+                        <i class="{{ m.icon }} w-4 text-center text-xs"></i>
+                        <span>{{ m.name }}</span>
+                    </span>
+                    <span class="font-mono text-[10px] text-ink-faint">{{ m.group }}</span>
+                </a>
+                <a href="{{ m.create_url }}" class="dash-btn dash-btn-sm" title="Add {{ m.singular }}">+ Add</a>
+            </div>
+            {% endfor %}
+        </div>
+    </dialog>
 
-        function toggleSidebar(show) {
-            if (show) {
-                sidebar.classList.remove('-translate-x-full');
-                backdrop.classList.remove('hidden');
-            } else {
-                sidebar.classList.add('-translate-x-full');
-                backdrop.classList.add('hidden');
-            }
-        }
+    <div id="dash-toasts" class="dash-toasts" aria-live="polite"></div>
 
-        if (openBtn) openBtn.addEventListener('click', () => toggleSidebar(true));
-        if (closeBtn) closeBtn.addEventListener('click', () => toggleSidebar(false));
-        if (backdrop) backdrop.addEventListener('click', () => toggleSidebar(false));
-    </script>
-
+    <script src="{% static 'dashboard/dashboard.js' %}"></script>
     {% block extra_js %}{% endblock %}
 </body>
 </html>

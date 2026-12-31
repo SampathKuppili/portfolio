@@ -1,0 +1,47 @@
+{% extends "dashboard/base.html" %}
+{% load dashboard_tags %}
+
+{% block title %}{{ message_obj.subject }}{% endblock %}
+{% block header_title %}
+<a href="{{ list_url }}" class="text-ink-faint font-normal hover:text-ink">Contact Messages</a>
+<span class="text-ink-faint font-normal"> / </span>
+<span>Read</span>
+{% endblock %}
+
+{% block content %}
+<div class="max-w-3xl mx-auto space-y-5">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+        <a href="{{ list_url }}" class="dash-btn dash-btn-sm">
+            <i class="fa-solid fa-arrow-left text-[10px]"></i>
+            <span>Back to Inbox</span>
+        </a>
+        <div class="flex flex-wrap items-center gap-2">
+            <a href="mailto:{{ message_obj.email }}?subject=Re: {{ message_obj.subject|urlencode }}" class="dash-btn dash-btn-primary dash-btn-sm">
+                <i class="fa-solid fa-reply text-[10px]"></i>
+                <span>Reply via Email</span>
+            </a>
+            <form method="post" action="{{ toggle_url }}">
+                {% csrf_token %}
+                <input type="hidden" name="next" value="{{ list_url }}">
+                <button type="submit" class="dash-btn dash-btn-sm">
+                    <i class="fa-regular fa-envelope text-[10px]"></i>
+                    <span>Mark Unread</span>
+                </button>
+            </form>
+            <a href="{{ edit_url }}" class="dash-btn dash-btn-sm">Edit</a>
+            <a href="{{ delete_url }}" class="dash-btn dash-btn-danger dash-btn-sm">Delete</a>
+        </div>
+    </div>
+
+    <div class="dash-card p-4 sm:p-6 lg:p-8 space-y-5 sm:space-y-6">
+        <div class="border-b dash-divider pb-4 sm:pb-5">
+            <h2 class="font-display font-bold text-lg sm:text-xl text-ink break-words">{{ message_obj.subject }}</h2>
+            <div class="flex flex-wrap items-center gap-x-5 gap-y-1.5 mt-3 text-xs text-ink-muted">
+                <span class="break-all"><strong class="text-ink">{{ message_obj.name }}</strong> &lt;{{ message_obj.email }}&gt;</span>
+                <span class="font-mono text-[11px] text-ink-faint">{{ message_obj.created_at|fmt_datetime }}</span>
+            </div>
+        </div>
+        <div class="text-sm leading-relaxed text-ink-secondary whitespace-pre-wrap break-words">{{ message_obj.message }}</div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,59 @@
+{% extends "dashboard/base.html" %}
+
+{% block title %}Delete {{ mod.singular }}{% endblock %}
+{% block header_title %}
+<a href="{{ list_url }}" class="text-ink-faint font-normal hover:text-ink">{{ mod.name }}</a>
+<span class="text-ink-faint font-normal"> / </span>
+<span>Delete</span>
+{% endblock %}
+
+{% block content %}
+<div class="max-w-xl mx-auto py-8">
+    <div class="dash-card p-6 lg:p-7 space-y-5">
+        <div class="flex items-start gap-4">
+            <div class="w-12 h-12 shrink-0 rounded-2xl border tint-red flex items-center justify-center text-lg">
+                <i class="fa-solid fa-triangle-exclamation"></i>
+            </div>
+            <div class="min-w-0">
+                <h2 class="font-display font-bold text-lg text-ink">Delete {{ mod.singular }}?</h2>
+                <p class="text-xs text-ink-muted mt-1">
+                    You are about to permanently remove <strong class="text-ink">{{ obj }}</strong>. This action cannot be undone.
+                </p>
+            </div>
+        </div>
+
+        {% if related_summary %}
+        <div class="p-4 rounded-xl dash-surface-subtle space-y-2">
+            <div class="font-mono text-[10px] uppercase tracking-wider text-ink-faint font-semibold">Related items affected</div>
+            <ul class="space-y-1 text-xs text-ink-secondary">
+                {% for rel in related_summary %}
+                <li class="flex items-center justify-between">
+                    <span>{{ rel.label }}</span>
+                    <span class="font-mono text-accent font-semibold">{{ rel.count }}</span>
+                </li>
+                {% endfor %}
+            </ul>
+        </div>
+        {% endif %}
+
+        {% if safety_error %}
+        <div class="p-3.5 rounded-xl border tint-amber text-xs flex items-center gap-2.5">
+            <i class="fa-solid fa-shield-halved"></i>
+            <span>{{ safety_error }}</span>
+        </div>
+        <div class="flex justify-end pt-2">
+            <a href="{{ list_url }}" class="dash-btn">Return to {{ mod.name }}</a>
+        </div>
+        {% else %}
+        <form method="post" class="flex items-center justify-end gap-2.5 pt-2 border-t dash-divider">
+            {% csrf_token %}
+            <a href="{{ list_url }}" class="dash-btn">Cancel</a>
+            <button type="submit" class="dash-btn dash-btn-danger">
+                <i class="fa-solid fa-trash-can text-xs"></i>
+                <span>Delete Permanently</span>
+            </button>
+        </form>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

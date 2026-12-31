@@ -12,7 +12,7 @@
 
     <div class="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8">
         {# Breadcrumb #}
-        <nav class="mb-6 text-sm fade-in" style="color: var(--text-muted);">
+        <nav class="mb-6 text-sm fade-in flex flex-wrap items-center gap-y-1" style="color: var(--text-muted);">
             <a href="{% url 'blog:post_list' %}" class="hover-primary">Blog</a>
             {% if post.category %}
             <i class="fa-solid fa-chevron-right text-xs mx-2"></i>

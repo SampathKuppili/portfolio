@@ -1633,13 +1633,103 @@ body:hover .cursor-ring {
    RESPONSIVE
    ============================================================ */
 @media (max-width: 640px) {
-    .section { padding: 3.5rem 0; }
+    .section { padding: 3.25rem 0; }
+    .hero-section {
+        min-height: auto;
+        padding-top: 5.5rem;
+        padding-bottom: 3rem;
+    }
+    .hero-name {
+        font-size: clamp(2.1rem, 10vw, 3.2rem);
+    }
     .hero-image {
-        width: 200px;
-        height: 200px;
+        width: 196px;
+        height: 196px;
         border-radius: 24px;
     }
+    .hero-copy .btn {
+        width: 100%;
+        justify-content: center;
+    }
+    .card-body {
+        padding: 1.15rem;
+    }
+    .skills-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 0.75rem;
+    }
+    .skill-icon-card {
+        padding: 1.1rem 0.65rem;
+        min-height: 145px;
+    }
+    .skill-ring-wrapper,
+    .skill-ring-svg {
+        width: 60px;
+        height: 60px;
+    }
+    .skill-ring-icon {
+        font-size: 1.35rem;
+    }
+    .skills-tabs,
+    .project-filter-tabs {
+        flex-wrap: nowrap;
+        justify-content: flex-start;
+        overflow-x: auto;
+        padding-bottom: 0.35rem;
+        margin-inline: -1rem;
+        padding-inline: 1rem;
+        scrollbar-width: none;
+        -webkit-overflow-scrolling: touch;
+    }
+    .skills-tabs::-webkit-scrollbar,
+    .project-filter-tabs::-webkit-scrollbar {
+        display: none;
+    }
+    .skills-tab,
+    .project-filter-tab {
+        flex: 0 0 auto;
+        padding: 0.45rem 0.95rem;
+        font-size: 0.8rem;
+    }
+    .timeline {
+        padding-left: 1.4rem;
+    }
+    .timeline-dot {
+        left: -1.4rem;
+    }
+    .toast-container {
+        left: 1rem;
+        right: 1rem;
+        top: 4.75rem;
+    }
+    .toast {
+        max-width: 100%;
+        font-size: 0.85rem;
+    }
+    .form-input {
+        font-size: 16px;
+        min-height: 44px;
+    }
+    .pagination {
+        gap: 0.35rem;
+    }
+    .page-link {
+        min-width: 38px;
+        height: 38px;
+        font-size: 0.85rem;
+    }
+    section[style*="padding-top: 7rem"],
+    article[style*="padding-top: 7rem"] {
+        padding-top: 5.25rem !important;
+    }
     .liquid-blob { display: none; }
+}
+
+@media (max-width: 480px) {
+    .hero-copy .flex.flex-wrap {
+        flex-direction: column;
+        width: 100%;
+    }
 }
 
 @media (max-width: 768px) {
@@ -1648,6 +1738,49 @@ body:hover .cursor-ring {
         height: 250px !important;
     }
     .wave-divider svg { height: 35px; }
+    .mobile-menu {
+        display: flex;
+        overflow-y: auto;
+        padding: 5rem 1.5rem calc(2rem + env(safe-area-inset-bottom, 0px));
+    }
+    .mobile-menu .nav-link {
+        min-height: 48px;
+        display: flex;
+        align-items: center;
+    }
+    .mobile-menu.open .nav-link:nth-child(8) { transition-delay: 0.45s; }
+    .footer-link {
+        padding: 0.2rem 0;
+    }
+}
+
+/* Prevent horizontal overflow inside rich HTML content (blog posts, project descriptions) */
+.prose {
+    overflow-wrap: anywhere;
+    word-break: break-word;
+}
+.prose img,
+.prose video,
+.prose iframe {
+    max-width: 100%;
+    height: auto;
+    border-radius: 0.5rem;
+}
+.prose pre {
+    max-width: 100%;
+    overflow-x: auto;
+    padding: 0.85rem 1rem;
+    border-radius: 0.65rem;
+    -webkit-overflow-scrolling: touch;
+}
+.prose table {
+    display: block;
+    max-width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+}
+.prose code {
+    overflow-wrap: anywhere;
 }
 
 /* ============================================================

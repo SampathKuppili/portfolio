@@ -1,0 +1,326 @@
+{% extends "dashboard/base.html" %}
+{% load dashboard_tags %}
+
+{% block title %}{{ mod.name }}{% endblock %}
+{% block header_title %}
+<span class="hidden sm:inline text-ink-faint font-normal">{{ mod.group }} /</span> {{ mod.name }}
+{% endblock %}
+
+{% block topbar_actions %}
+<a href="{{ create_url }}" class="dash-btn dash-btn-primary dash-btn-sm" aria-label="Add {{ mod.singular }}">
+    <i class="fa-solid fa-plus text-[10px]"></i>
+    <span class="hidden sm:inline">Add {{ mod.singular }}</span>
+</a>
+{% endblock %}
+
+{% block content %}
+<div class="space-y-5 pb-16">
+
+    <!-- Page Intro & Search / Filter Toolbar -->
+    <div class="dash-card p-4 lg:p-5 space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="flex items-center gap-3 min-w-0">
+                <span class="w-10 h-10 shrink-0 rounded-xl border tint-{{ mod.accent }} flex items-center justify-center text-base">
+                    <i class="{{ mod.icon }}"></i>
+                </span>
+                <div class="min-w-0">
+                    <div class="flex items-center gap-2">
+                        <h2 class="font-display font-bold text-lg text-ink truncate">{{ mod.name }}</h2>
+                        <span class="dash-badge">{{ total_all }}</span>
+                    </div>
+                    <p class="text-xs text-ink-muted truncate">{{ mod.description }}</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+                <a href="{{ create_url }}" class="dash-btn dash-btn-primary">
+                    <i class="fa-solid fa-plus text-xs"></i>
+                    <span>New {{ mod.singular }}</span>
+                </a>
+            </div>
+        </div>
+
+        <form method="get" action="{{ list_url }}" class="flex flex-wrap items-center gap-2.5 pt-3 border-t dash-divider">
+            <div class="relative flex-1 min-w-[200px]">
+                <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-xs text-ink-faint pointer-events-none"></i>
+                <input type="search" name="q" value="{{ search_query }}" placeholder="Search {{ mod.name|lower }}..." class="dash-input pl-9 py-2 text-xs">
+            </div>
+
+            {% for f in filter_controls %}
+            <select name="{{ f.param }}" class="dash-select flex-1 sm:flex-none sm:w-auto min-w-[130px] py-2 text-xs" onchange="this.form.submit()">
+                <option value="">All {{ f.label }}</option>
+                {% for val, label in f.options %}
+                <option value="{{ val }}" {% if f.value == val %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+            </select>
+            {% endfor %}
+
+            <button type="submit" class="dash-btn py-2 text-xs">Filter</button>
+            {% if has_active_filters %}
+            <a href="{{ list_url }}" class="dash-btn py-2 text-xs text-ink-muted">Clear</a>
+            {% endif %}
+        </form>
+    </div>
+
+    <!-- Data Table (auto-stacks as cards on mobile) -->
+    <div class="dash-card overflow-hidden">
+        {% if mod.bulk_actions and rows %}
+        <div class="dash-mobile-select-bar">
+            <label class="inline-flex items-center gap-2 text-xs font-medium text-ink-secondary cursor-pointer">
+                <input type="checkbox" class="dash-checkbox" data-select-all-proxy aria-label="Select all records">
+                <span>Select all ({{ rows|length }})</span>
+            </label>
+            <span class="font-mono text-[11px] text-ink-faint">{{ total_filtered }} total</span>
+        </div>
+        {% endif %}
+        <div class="overflow-x-auto dash-table-wrap">
+            <table class="dash-table">
+                <thead>
+                    <tr>
+                        {% if mod.bulk_actions %}
+                        <th class="w-10">
+                            <input id="dash-select-all" type="checkbox" class="dash-checkbox" aria-label="Select all rows">
+                        </th>
+                        {% endif %}
+                        {% for col in mod.columns %}
+                        <th>
+                            {% if col.sort_field %}
+                                {% if sort == col.sort_field and dir == 'asc' %}
+                                <a href="?{% query_replace sort=col.sort_field dir='desc' page=1 %}" class="inline-flex items-center gap-1 hover:text-ink">
+                                    <span>{{ col.label }}</span>
+                                    <i class="fa-solid fa-arrow-up text-[9px] text-accent"></i>
+                                </a>
+                                {% elif sort == col.sort_field and dir == 'desc' %}
+                                <a href="?{% query_replace sort=col.sort_field dir='asc' page=1 %}" class="inline-flex items-center gap-1 hover:text-ink">
+                                    <span>{{ col.label }}</span>
+                                    <i class="fa-solid fa-arrow-down text-[9px] text-accent"></i>
+                                </a>
+                                {% else %}
+                                <a href="?{% query_replace sort=col.sort_field dir='asc' page=1 %}" class="inline-flex items-center gap-1 hover:text-ink">
+                                    <span>{{ col.label }}</span>
+                                    <i class="fa-solid fa-sort text-[9px] opacity-40"></i>
+                                </a>
+                                {% endif %}
+                            {% else %}
+                                {{ col.label }}
+                            {% endif %}
+                        </th>
+                        {% endfor %}
+                        <th class="text-right">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for row in rows %}
+                    {% with obj=row.obj %}
+                    <tr>
+                        {% if mod.bulk_actions %}
+                        <td class="dash-cell-check">
+                            <input type="checkbox" class="dash-checkbox" data-row-check value="{{ obj.pk }}" aria-label="Select {{ obj }}">
+                        </td>
+                        {% endif %}
+
+                        {% for col in mod.columns %}
+                        <td data-label="{{ col.label }}" {% if col.kind == 'title' %}class="dash-cell-title"{% endif %}>
+                            {% if col.kind == 'image' %}
+                                {% with img=obj|image_url:col.key %}
+                                {% if img %}
+                                <img src="{{ img }}" alt="" class="w-10 h-10 rounded-lg object-cover border dash-divider">
+                                {% else %}
+                                <div class="w-10 h-10 rounded-lg dash-surface-subtle flex items-center justify-center text-ink-faint text-xs">
+                                    <i class="fa-regular fa-image"></i>
+                                </div>
+                                {% endif %}
+                                {% endwith %}
+
+                            {% elif col.kind == 'icon' %}
+                                {% with cls=obj|get_attr:col.key %}
+                                <div class="w-9 h-9 rounded-lg dash-surface-subtle flex items-center justify-center text-base text-ink-secondary">
+                                    <i class="{{ cls|default:'fa-solid fa-icons' }}"></i>
+                                </div>
+                                {% endwith %}
+
+                            {% elif col.kind == 'title' %}
+                                <div class="min-w-[160px] max-w-[320px]">
+                                    <a href="{{ row.detail_url|default:row.edit_url }}" class="font-semibold text-ink hover:text-accent transition-colors block truncate">
+                                        {{ obj|get_attr:col.key|default:obj }}
+                                    </a>
+                                    {% if col.subtext_key %}
+                                    <span class="block text-[11px] text-ink-faint truncate mt-0.5">{{ obj|get_attr:col.subtext_key|default:'—' }}</span>
+                                    {% endif %}
+                                </div>
+
+                            {% elif col.kind == 'toggle' %}
+                                {% with state=obj|get_attr:col.key %}
+                                <button type="button"
+                                        class="dash-toggle-btn"
+                                        data-state="{% if state %}true{% else %}false{% endif %}"
+                                        data-toggle-url="{% url 'dashboard:module_toggle' mod.slug obj.pk col.key %}"
+                                        aria-pressed="{% if state %}true{% else %}false{% endif %}">
+                                    <span class="toggle-track"><span class="toggle-thumb"></span></span>
+                                    <span data-toggle-label>{% if state %}{{ col.toggle_label_on }}{% else %}{{ col.toggle_label_off }}{% endif %}</span>
+                                </button>
+                                {% endwith %}
+
+                            {% elif col.kind == 'badge' %}
+                                {% with val=obj|get_attr:col.key %}
+                                {% with pair=col.badge_map|badge_tuple:val %}
+                                <span class="dash-badge dash-badge-{{ pair.1 }}">{{ pair.0 }}</span>
+                                {% endwith %}
+                                {% endwith %}
+
+                            {% elif col.kind == 'progress' %}
+                                {% with val=obj|get_attr:col.key|default:0 %}
+                                <div class="flex items-center gap-2.5 min-w-[120px]">
+                                    <div class="flex-1 h-1.5 rounded-full overflow-hidden dash-surface-subtle">
+                                        <div class="h-full rounded-full" style="width: {{ val }}%; background: var(--accent);"></div>
+                                    </div>
+                                    <span class="font-mono text-[11px] text-ink-secondary w-9 text-right">{{ val }}%</span>
+                                </div>
+                                {% endwith %}
+
+                            {% elif col.kind == 'relation_count' %}
+                                <span class="font-mono text-xs px-2 py-0.5 rounded-full dash-surface-subtle text-ink-secondary">
+                                    {{ obj|relation_count:col.key }}
+                                </span>
+
+                            {% elif col.kind == 'url' %}
+                                {% with link=obj|get_attr:col.key %}
+                                {% if link %}
+                                <a href="{{ link }}" target="_blank" rel="noopener" class="font-mono text-xs text-accent hover:underline inline-flex items-center gap-1 max-w-[240px] truncate">
+                                    <span class="truncate">{{ link }}</span>
+                                    <i class="fa-solid fa-arrow-up-right-from-square text-[9px] shrink-0"></i>
+                                </a>
+                                {% else %}
+                                <span class="text-ink-faint">—</span>
+                                {% endif %}
+                                {% endwith %}
+
+                            {% elif col.kind == 'email' %}
+                                <span class="text-xs text-ink-muted">{{ obj|get_attr:col.key|default:'—' }}</span>
+
+                            {% elif col.kind == 'code' %}
+                                {% with code=obj|get_attr:col.key %}
+                                {% if code %}
+                                <code class="font-mono text-[11px] px-2 py-0.5 rounded dash-surface-subtle text-ink-secondary">{{ code }}</code>
+                                {% else %}
+                                <span class="text-ink-faint">—</span>
+                                {% endif %}
+                                {% endwith %}
+
+                            {% elif col.kind == 'date' %}
+                                <span class="font-mono text-[11px] text-ink-muted whitespace-nowrap">{{ obj|get_attr:col.key|fmt_date }}</span>
+
+                            {% elif col.kind == 'datetime' %}
+                                <span class="font-mono text-[11px] text-ink-muted whitespace-nowrap">{{ obj|get_attr:col.key|fmt_datetime }}</span>
+
+                            {% elif col.kind == 'user_role' %}
+                                {% if obj.is_superuser %}
+                                <span class="dash-badge dash-badge-red">Superuser</span>
+                                {% elif obj.is_staff %}
+                                <span class="dash-badge dash-badge-blue">Staff</span>
+                                {% else %}
+                                <span class="dash-badge dash-badge-slate">Member</span>
+                                {% endif %}
+
+                            {% else %}
+                                <span class="text-ink-secondary">{{ obj|get_attr:col.key|default:'—'|truncatechars:70 }}</span>
+                            {% endif %}
+                        </td>
+                        {% endfor %}
+
+                        <td class="text-right whitespace-nowrap dash-cell-actions">
+                            <div class="inline-flex items-center gap-1">
+                                {% if row.detail_url %}
+                                <a href="{{ row.detail_url }}" class="dash-btn dash-btn-icon" title="Read message" aria-label="View {{ obj }}">
+                                    <i class="fa-solid fa-eye text-xs"></i>
+                                </a>
+                                {% endif %}
+                                {% if row.public_url %}
+                                <a href="{{ row.public_url }}" target="_blank" rel="noopener" class="dash-btn dash-btn-icon" title="Open on live site" aria-label="Live preview {{ obj }}">
+                                    <i class="fa-solid fa-arrow-up-right-from-square text-[11px]"></i>
+                                </a>
+                                {% endif %}
+                                <a href="{{ row.edit_url }}" class="dash-btn dash-btn-icon" title="Edit" aria-label="Edit {{ obj }}">
+                                    <i class="fa-solid fa-pen text-[11px]"></i>
+                                </a>
+                                {% if row.duplicate_url %}
+                                <form method="post" action="{{ row.duplicate_url }}" class="inline">
+                                    {% csrf_token %}
+                                    <button type="submit" class="dash-btn dash-btn-icon" title="Duplicate" aria-label="Duplicate {{ obj }}">
+                                        <i class="fa-regular fa-copy text-[11px]"></i>
+                                    </button>
+                                </form>
+                                {% endif %}
+                                <a href="{{ row.delete_url }}" class="dash-btn dash-btn-icon hover:text-red-400" title="Delete" aria-label="Delete {{ obj }}">
+                                    <i class="fa-solid fa-trash-can text-[11px]"></i>
+                                </a>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endwith %}
+                    {% empty %}
+                    <tr>
+                        <td colspan="{{ mod.columns|length|add:2 }}" class="py-14 text-center dash-cell-empty">
+                            <div class="inline-flex items-center justify-center w-12 h-12 rounded-2xl dash-surface-subtle text-ink-faint mb-3">
+                                <i class="{{ mod.icon }} text-lg"></i>
+                            </div>
+                            <p class="text-sm font-semibold text-ink">No {{ mod.name|lower }} found</p>
+                            <p class="text-xs text-ink-faint mt-1">
+                                {% if has_active_filters %}Try clearing your search or filters.{% else %}Create your first {{ mod.singular|lower }} to get started.{% endif %}
+                            </p>
+                            <div class="mt-4">
+                                <a href="{{ create_url }}" class="dash-btn dash-btn-primary dash-btn-sm">
+                                    <i class="fa-solid fa-plus text-[10px]"></i>
+                                    <span>Add {{ mod.singular }}</span>
+                                </a>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Pagination -->
+        {% if page_obj.has_other_pages %}
+        <div class="px-5 py-3.5 border-t dash-divider flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
+            <span class="font-mono text-ink-faint">
+                Showing {{ page_obj.start_index }}–{{ page_obj.end_index }} of {{ total_filtered }}
+            </span>
+            <div class="flex items-center gap-1.5">
+                {% if page_obj.has_previous %}
+                <a href="?{% query_replace page=page_obj.previous_page_number %}" class="dash-btn dash-btn-sm">&larr; Prev</a>
+                {% endif %}
+                <span class="font-mono px-2.5 text-ink-muted">Page {{ page_obj.number }} / {{ page_obj.paginator.num_pages }}</span>
+                {% if page_obj.has_next %}
+                <a href="?{% query_replace page=page_obj.next_page_number %}" class="dash-btn dash-btn-sm">Next &rarr;</a>
+                {% endif %}
+            </div>
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- Floating Bulk Actions Bar -->
+    {% if mod.bulk_actions %}
+    <div id="dash-bulk-bar" class="dash-bulk-bar" role="region" aria-label="Bulk actions">
+        <span class="font-mono text-xs text-ink px-2">
+            <strong id="dash-bulk-count" class="text-accent">0</strong> selected
+        </span>
+        <form id="dash-bulk-form" method="post" action="{{ bulk_url }}" class="flex flex-wrap items-center gap-1.5">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="">
+            {% for action in mod.bulk_actions %}
+            <button type="button"
+                    data-bulk-action="{{ action.key }}"
+                    data-bulk-confirm="{% if action.confirm %}true{% else %}false{% endif %}"
+                    class="dash-btn dash-btn-sm {% if action.kind == 'danger' %}dash-btn-danger{% endif %}">
+                <i class="{{ action.icon }} text-[10px]"></i>
+                <span>{{ action.label }}</span>
+            </button>
+            {% endfor %}
+        </form>
+        <button id="dash-bulk-clear" type="button" class="dash-btn dash-btn-sm text-ink-faint" aria-label="Clear selection">Cancel</button>
+    </div>
+    {% endif %}
+
+</div>
+{% endblock %}

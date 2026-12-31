@@ -1,97 +1,89 @@
 import json
 import os
 import sys
+
 import django
-from pathlib import Path
 from django.conf import settings
+from django.contrib.auth.models import User
 from django.db.models import Avg, Count, Sum
+from django.db.models.functions import TruncDate
 from django.shortcuts import render
 from django.views import View
-from dashboard.views.auth import StaffRequiredMixin
-from portfolio.models import Project, Skill, SkillCategory, Certification, Experience
+
 from blog.models import BlogPost
 from contact.models import ContactMessage
-from django.contrib.auth.models import User
+from dashboard.views.auth import StaffRequiredMixin
+from portfolio.models import Certification, Education, Experience, Project, Skill, SkillCategory
 
 
 class AnalyticsDashboardView(StaffRequiredMixin, View):
-    """Deep-dive analytics dashboard with interactive Chart.js visualizations."""
-    template_name = 'dashboard/analytics/index.html'
+    template_name = 'dashboard/analytics.html'
 
     def get(self, request):
-        # 1. Project Type Distribution
         project_types = Project.objects.values('project_type').annotate(count=Count('id'))
-        type_labels_map = {
-            'company': 'Company Projects',
-            'personal': 'Personal Projects',
-            'wordpress': 'WordPress Sites'
-        }
-        p_labels = [type_labels_map.get(pt['project_type'], pt['project_type']) for pt in project_types]
+        type_map = {'company': 'Company Projects', 'personal': 'Personal Projects', 'wordpress': 'WordPress Sites'}
+        p_labels = [type_map.get(pt['project_type'], pt['project_type']) for pt in project_types]
         p_values = [pt['count'] for pt in project_types]
 
-        # 2. Skills Distribution & Average Proficiency by Category
         skills_by_cat = (
-            SkillCategory.objects
-            .annotate(
+            SkillCategory.objects.annotate(
                 skill_count=Count('skills'),
-                avg_proficiency=Avg('skills__proficiency')
+                avg_prof=Avg('skills__proficiency'),
             )
             .filter(skill_count__gt=0)
-            .order_by('order')
+            .order_by('order', 'name')
         )
         cat_labels = [c.name for c in skills_by_cat]
         cat_counts = [c.skill_count for c in skills_by_cat]
-        cat_avg_prof = [round(c.avg_proficiency or 0, 1) for c in skills_by_cat]
+        cat_avg_prof = [round(c.avg_prof or 0, 1) for c in skills_by_cat]
 
-        # 3. Blog Views & Publication Stats
         total_posts = BlogPost.objects.count()
         published_posts = BlogPost.objects.filter(is_published=True).count()
         draft_posts = total_posts - published_posts
         total_views = BlogPost.objects.aggregate(total=Sum('views_count'))['total'] or 0
 
-        posts_by_views = BlogPost.objects.all().order_by('-views_count')[:5]
-        post_titles = [p.title[:25] + ('...' if len(p.title) > 25 else '') for p in posts_by_views]
-        post_views = [p.views_count for p in posts_by_views]
+        top_posts = BlogPost.objects.order_by('-views_count')[:6]
+        post_titles = [p.title[:28] + ('...' if len(p.title) > 28 else '') for p in top_posts]
+        post_views = [p.views_count for p in top_posts]
 
-        # 4. Contact Inquiries Stats
         total_inquiries = ContactMessage.objects.count()
         read_inquiries = ContactMessage.objects.filter(is_read=True).count()
-        unread_inquiries = ContactMessage.objects.filter(is_read=False).count()
+        unread_inquiries = total_inquiries - read_inquiries
 
-        # Group inquiries by date (last 7 days or recent months)
-        from django.db.models.functions import TruncDate
         inquiries_by_date = (
-            ContactMessage.objects
-            .annotate(date=TruncDate('created_at'))
+            ContactMessage.objects.annotate(date=TruncDate('created_at'))
             .values('date')
             .annotate(count=Count('id'))
-            .order_by('date')[:10]
+            .order_by('date')[:14]
         )
-        inquiry_dates = [i['date'].strftime('%b %d') for i in inquiries_by_date] if inquiries_by_date else ['Recent']
-        inquiry_counts = [i['count'] for i in inquiries_by_date] if inquiries_by_date else [total_inquiries]
+        inquiry_dates = [i['date'].strftime('%b %d') for i in inquiries_by_date]
+        inquiry_counts = [i['count'] for i in inquiries_by_date]
 
-        # 5. System & Database Health
-        db_path = settings.DATABASES['default']['NAME']
+        db_engine = settings.DATABASES['default']['ENGINE'].split('.')[-1]
+        db_name = str(settings.DATABASES['default']['NAME'])
         try:
-            db_size_kb = round(os.path.getsize(db_path) / 1024, 1)
+            db_size_kb = round(os.path.getsize(db_name) / 1024, 1)
         except Exception:
-            db_size_kb = 0
+            db_size_kb = None
 
-        system_info = {
-            'python_version': sys.version.split()[0],
-            'django_version': django.__version__,
-            'debug_mode': settings.DEBUG,
-            'db_size_kb': db_size_kb,
-            'user_count': User.objects.count(),
-            'server_tz': str(settings.TIME_ZONE),
-        }
+        system_info = [
+            ('Python', sys.version.split()[0]),
+            ('Django', django.__version__),
+            ('Database Engine', db_engine.upper()),
+            ('DB File Size', f'{db_size_kb} KB' if db_size_kb is not None else 'Remote / Managed'),
+            ('Debug Mode', 'Enabled' if settings.DEBUG else 'Disabled'),
+            ('Time Zone', str(settings.TIME_ZONE)),
+            ('Storage Backend', settings.STORAGES['default']['BACKEND'].split('.')[-1]),
+            ('Registered Users', str(User.objects.count())),
+        ]
 
-        context = {
-            # Data metrics
+        return render(request, self.template_name, {
+            'active_nav': 'analytics',
             'total_projects': Project.objects.count(),
             'total_skills': Skill.objects.count(),
             'total_certs': Certification.objects.count(),
             'total_experience': Experience.objects.count(),
+            'total_education': Education.objects.count(),
             'total_posts': total_posts,
             'published_posts': published_posts,
             'draft_posts': draft_posts,
@@ -100,8 +92,6 @@ class AnalyticsDashboardView(StaffRequiredMixin, View):
             'read_inquiries': read_inquiries,
             'unread_inquiries': unread_inquiries,
             'system_info': system_info,
-
-            # Charts JSON
             'project_chart_labels': json.dumps(p_labels),
             'project_chart_values': json.dumps(p_values),
             'cat_labels': json.dumps(cat_labels),
@@ -111,6 +101,4 @@ class AnalyticsDashboardView(StaffRequiredMixin, View):
             'post_views': json.dumps(post_views),
             'inquiry_dates': json.dumps(inquiry_dates),
             'inquiry_counts': json.dumps(inquiry_counts),
-            'active_nav': 'analytics',
-        }
-        return render(request, self.template_name, context)
+        })

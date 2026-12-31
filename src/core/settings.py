@@ -99,6 +99,7 @@ TEMPLATES = [
                 'django.contrib.auth.context_processors.auth',
                 'django.contrib.messages.context_processors.messages',
                 'common.context_processors.site_context',
+                'dashboard.context_processors.dashboard_context',
             ],
         },
     },
